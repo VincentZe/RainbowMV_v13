@@ -1,0 +1,79 @@
+import { loadData } from './data';
+import { initPost, renderFrame } from './frame';
+import { SCENES, SEGMENTS, T } from './scenes';
+
+const canvas = document.getElementById('c') as HTMLCanvasElement;
+const ctx = canvas.getContext('2d', { alpha: false })!;
+const params = new URLSearchParams(location.search);
+const RENDER = params.has('render');
+
+declare global { interface Window { __mv: any } }
+
+async function boot() {
+  await loadData();
+  await document.fonts.load('700 80px Bahnschrift');
+  initPost();
+
+  if (RENDER) {
+    document.body.classList.add('render');
+    window.__mv = {
+      ready: true,
+      end: T.end,
+      segments: SEGMENTS,
+      scenes: SCENES.map((s) => ({ id: s.id, start: s.start, end: s.end })),
+      frame(t: number, type = 'image/jpeg', q = 0.95) {
+        renderFrame(ctx, t);
+        return canvas.toDataURL(type, q);
+      },
+    };
+    return;
+  }
+
+  const audio = document.getElementById('audio') as HTMLAudioElement;
+  const playBtn = document.getElementById('play')!;
+  const timeEl = document.getElementById('time')!;
+  const fill = document.getElementById('fill')!;
+  const bar = document.getElementById('bar')!;
+  const sceneEl = document.getElementById('scene')!;
+  const END = T.end;
+  for (const s of SCENES) {
+    const d = document.createElement('div');
+    d.className = 'cut'; d.style.left = `${(s.start / END) * 100}%`; d.title = s.id;
+    bar.appendChild(d);
+  }
+  let paused = true;
+  let t = +(params.get('t') ?? 0);
+  audio.currentTime = t;
+
+  const toggle = () => {
+    if (paused) { if (t >= END) t = 0; audio.currentTime = t; audio.play(); paused = false; playBtn.textContent = '❚❚ 暂停'; }
+    else { audio.pause(); paused = true; playBtn.textContent = '▶ 播放'; }
+  };
+  const seek = (nt: number) => { t = Math.max(0, Math.min(END, nt)); audio.currentTime = t; };
+  playBtn.onclick = toggle;
+  bar.onclick = (e) => { const r = bar.getBoundingClientRect(); seek(((e.clientX - r.left) / r.width) * END); };
+  addEventListener('keydown', (e) => {
+    if (e.code === 'Space') { e.preventDefault(); toggle(); }
+    else if (e.code === 'ArrowRight') seek(t + (e.shiftKey ? 5 : 1));
+    else if (e.code === 'ArrowLeft') seek(t - (e.shiftKey ? 5 : 1));
+    else if (e.key === ',') seek(t - 1 / 60);
+    else if (e.key === '.') seek(t + 1 / 60);
+    else if (e.key === ']') { const n = SCENES.find((s) => s.start > t + 0.01); if (n) seek(n.start); }
+    else if (e.key === '[') { const p = [...SCENES].reverse().find((s) => s.start < t - 0.3); seek(p ? p.start : 0); }
+    else if (e.key === 'h') document.body.classList.toggle('hide');
+  });
+
+  const loop = () => {
+    if (!paused) {
+      t = audio.currentTime;
+      if (t >= END) { audio.pause(); paused = true; playBtn.textContent = '▶ 播放'; t = END - 0.001; }
+    }
+    const id = renderFrame(ctx, t);
+    timeEl.textContent = t.toFixed(2);
+    fill.style.width = `${(t / END) * 100}%`;
+    sceneEl.textContent = id;
+    requestAnimationFrame(loop);
+  };
+  loop();
+}
+boot();

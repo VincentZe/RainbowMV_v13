@@ -1,0 +1,22 @@
+*** Begin Patch
+*** Update File: src/pdoomVerse.ts
+@@
+-import { H, W, clamp, invLerp, pulse as unusedPulse, smooth } from './util';
++import { H, W, clamp, invLerp, smooth } from './util';
+*** Update File: src/scenes.ts
+@@
+ import { pdoomBlueprint, pdoomOpen, pdoomPlate, pdoomTitle } from './pdoomOpening';
++import { pdoomDrop, pdoomVerse } from './pdoomVerse';
+@@
+-  { id: 'verse', start: T.verse, end: T.drop, draw: sVerse },
+-  { id: 'drop', start: T.drop, end: T.seg1, draw: sDrop },
++  { id: 'verse-pdoom', start: T.verse, end: T.drop, draw: pdoomVerse },
++  { id: 'drop-pdoom', start: T.drop, end: T.seg1, draw: pdoomDrop },
+*** Update File: src/frame.ts
+@@
+-import { drawLyrics } from './lyrics';
++import { drawPdoomLyrics } from './pdoomVerse';
+@@
+-  ctx.save(); drawLyrics(ctx, t); ctx.restore();
++  ctx.save(); drawPdoomLyrics(ctx, t); ctx.restore();
+*** End Patch
