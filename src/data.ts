@@ -16,14 +16,35 @@ export interface MotionData { duration: number; fps: number; rms: number[]; hits
 export let A: AudioData;
 export let LINES: Line[];
 export let M: MotionData;
+export let score: {fps:number; levels:number[][]; accents:[number,number][]};
 
 export async function loadData() {
-  const [a, l, m] = await Promise.all([
+  const [a, l, m, music] = await Promise.all([
     fetch('/data/audio.json').then((r) => r.json()),
     fetch('/data/lyrics.json').then((r) => r.json()),
     fetch('/data/motion.json').then((r) => r.json()),
+    fetch('/data/score.json').then((r) => r.json()),
   ]);
-  A = a; LINES = l.lines; M = m;
+  A = a; LINES = l.lines; M = m; score = music;
+}
+
+export function chord(t:number) {
+  const frame=Math.round(t*score.fps);
+  const tones=Array<number>(12).fill(0);
+  for(let offset=-6;offset<=2;offset++){
+    score.levels[frame+offset]?.forEach((level,i)=>tones[i]+=level/(9*255));
+  }
+  return tones;
+}
+
+export function pluck(t:number,lane:number) {
+  let kick=0;
+  score.accents.forEach(([at,strength],i)=>{
+    const dt=t-at;
+    if(dt<0||dt>.64||i%7!==lane)return;
+    kick+=Math.cos(dt*31)*Math.exp(-dt*5.8)*strength/100;
+  });
+  return kick;
 }
 
 export function liveEnergy(t: number) {

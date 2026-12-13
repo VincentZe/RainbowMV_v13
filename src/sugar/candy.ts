@@ -111,6 +111,11 @@ function glints(c:Ctx,s:Sound,start:number,x:number,y:number) {
   }
 }
 
+export function rainbowProgress(t:number) {
+  const u=Math.min(1,Math.max(0,(t-3.205)/1.835));
+  return 1-(1-u)**1.56;
+}
+
 export function intro(c:Ctx,s:Sound,p:number,mode:number) {
   const t=s.t;
   if(mode!==2) {
@@ -130,10 +135,11 @@ export function intro(c:Ctx,s:Sound,p:number,mode:number) {
       }
       c.restore();
     }
-    const u=.48*takeoff+.38*ease.outCubic((t-4.348)/.83)+.14*ramp(4.77,5.12,t);
+    const u=rainbowProgress(t);
     if(u>0) {
-      bow(c,960,724,1.33,u);
-      const bx=960-570*cos(PI*u),by=724-570*sin(PI*u);
+      const span=1.14+.17*ramp(4.4,5.3,t);
+      bow(c,960,724,span,u);
+      const bx=960-span*437*cos(PI*u),by=724-span*437*sin(PI*u);
       star(c,bx,by,87+16*s.air,milk,t);glints(c,s,4.348,bx,by);
       if(sweep>0)cloud(c,1530,724,1.45*ease.outBack(sweep),t,true,.18);
       glints(c,s,5.04,1510,690);
@@ -151,8 +157,15 @@ export function intro(c:Ctx,s:Sound,p:number,mode:number) {
       if(pop>0)cloud(c,960,765-88*pop,pop*1.02,t,true,.18*sin(t*2));
     }
     c.restore();
+    if(t>7.26){
+      const pass=ramp(7.26,8.33,t);
+      if(pass>.5)ascent(c,s);
+      const y=1860-2640*pass;
+      for(let j=0;j<5;j++)cloud(c,j*540-120,y+71*sin(j*2),6.65,t,false);
+    }
     return;
   }
+  if(t<16){ascent(c,s);return;}
   paper(c,'#ff94bf','#ffdec2');
   const travel=p*6.96, bend=ramp(.39,.68,p), twist=ramp(.59,.81,p);
   pose(c,960,540,1+.13*sin(p*PI),-.41+.76*ramp(0,.57,p)+twist*1.7);
@@ -172,9 +185,66 @@ export function intro(c:Ctx,s:Sound,p:number,mode:number) {
   }
   for(let i=0;i<8;i++)cloud(c,mod(i*460-travel*523,3680)-1840,487+92*cos(t+i),1.1+hash2(i,2),t,i%2===0);
   c.restore();sprinkles(c,s,43);
-  if(t<16)for(const cue of [8.331,9.38,10.7,11.84,13.05])glints(c,s,cue,960+546*sin(cue*4),488+163*cos(cue*3));
   const rise=ramp(.64,.83,p),zoom=ramp(.84,1,p);
   if(rise>0) {
     pose(c,960,1570-1030*rise);spiral(c,253+886*zoom**3,t);c.restore();
   }
+}
+
+// Travel above the cloud deck. The last four accents pull the rainbow off
+// the horizon and into the same spiral as the next shot.
+function ascent(c:Ctx,s:Sound) {
+  const t=s.t, lift=ramp(7.35,9.65,t), bank=ramp(9.31,10.84,t);
+  const cues=[10.84,11.24,11.64,12.04];
+  const sweep=cues.reduce((sum,at)=>sum+ease.outCubic((t-at+.046)/.37),0)/4;
+  const gather=ramp(12,14.19,t), zoom=ramp(14.16,15.291,t);
+  const horizon=715-426*lift+201*gather;
+  const sunX=960+218*bank-218*sweep;
+  paper(c,'#5748aa','#ed7fa8','#ffdeac','#fff7ed');
+  pose(c,sunX,horizon,1+.38*lift+.28*gather);
+  for(let j=0;j<36;j++) {
+    c.rotate(tau/36);path(c,'M0 0 L-67 -2110 H67Z','#fff2bc35');
+  }
+  dot(c,0,0,178,'#fff7cb');
+  for(let i=0;i<3;i++)ring(c,0,0,202+24*i,'#fff7cbb0',i===1?8:3);
+  c.restore();
+  for(let i=0;i<16;i++) {
+    const k=i-7.5, x=sunX+k*(173+56*lift);
+    cloud(c,x,horizon+138+70*hash2(i,7)+37*sin(t+i),1.23+hash2(i,3),t,false);
+  }
+  for(let j=0;j<48;j++) {
+    const a=tau*hash2(j,12),d=mod(hash2(j,7)+lift*.5+bank*.26+sweep*.4+t*.07,1);
+    star(c,sunX+cos(a)*d*d*1540,horizon+sin(a)*d*d*1080,37*d,milk,a);
+  }
+  // A continuous perspective fan. Keeping each strip as a filled contour
+  // avoids changes in stroke thickness as it comes towards the camera.
+  const turn=-.29+.77*bank-1.39*sweep+gather*2.47;
+  pose(c,sunX,horizon,1,turn);
+  const point=(u:number,lane:number):[number,number]=>{
+    const spread=1.85+2.8*sweep*(1-gather),offset=lane*96*u*spread;
+    const depth=1580*u;
+    const a=.83*sin(u*4.3-.46-t*.83)*(1-gather)+u*4.38*gather+lane*.159*gather;
+    const side=offset+284*u*sin(6*u-4*bank)*(1-gather);
+    return [cos(a)*side-sin(a)*depth,sin(a)*side+cos(a)*depth];
+  };
+  for(let i=0;i<7;i++) {
+    const band=new Path2D();
+    for(let j=0;j<=135;j++)band.lineTo(...point(j/135,i-3.46));
+    for(let j=135;j>=0;j--)band.lineTo(...point(j/135,i-2.54));
+    band.closePath();path(c,band,pastel[i]);
+    for(let j=0;j<6;j++) {
+      const u=mod(j/6+(t-7.4)*.29+bank*.21+sweep*.34+i*.038,1);
+      star(c,...point(u,i-3),46*u+2,milk,-turn);
+    }
+  }
+  c.restore();
+  for(const side of [-1,1])for(let k=0;k<8;k++) {
+    const u=mod(k/8+lift*.84+bank*.44+.28*sweep+t*.076,1);
+    const x=960+side*(305+307*lift+1320*u**2+hash2(k,5)*152);
+    const y=horizon+297+u*491+hash2(k,8)*133;
+    cloud(c,x,y,.08+u*2.51,t,false,side*.13);
+  }
+  for(const at of cues) glints(c,s,at,sunX,horizon);
+  const pop=ramp(12.73,14.08,t);
+  if(pop>0){pose(c,960,horizon+50*pop);spiral(c,253*pop+886*zoom**3,t);c.restore();}
 }

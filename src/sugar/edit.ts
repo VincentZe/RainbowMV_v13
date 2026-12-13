@@ -6,6 +6,7 @@ import { pose, ramp, silk, sound, type Sound } from './design';
 import { black, lattice, osc, press, rect, turbine, tunnel } from './plant';
 import { refrain, title, verse, transfer } from './type';
 import { hall, separator, transport } from './space';
+import { production } from './production';
 
 function finish(c:Ctx,s:Sound,p:number) {
   const t=s.t;
@@ -25,9 +26,10 @@ const cuts:Cut[]=[
   [0,'wind up',intro],[3.205,'release',intro,1],[8.331,'slide',intro,2],
   [15.291,'intake',turbine,0,true],[21.637,'rainbow factory',title,0,true],
   [27.18,'tale',verse,0],[30.1,'spice',verse,1],[33.14,'easy',verse,2],
-  [35.62,'device',transfer],[39.514,'gantry',hall],
-  [44.692,'separation',separator],[47.771,'conduit',transport],[50.85,'valve',turbine,1],
-  [53.913,'assembly',separator,1],[56.992,'routing',hall,1],[60.065,'dispense',transport,1,true],
+  [35.62,'device',transfer],[39.514,'gantry',production],
+  [41.623,'stamping',production],[44.692,'indexing',production],[47.771,'conduit',production],
+  [50.85,'valve',production],[53.913,'assembly',production],[56.992,'compression',production],
+  [60.065,'dispense',transport,2,true],
   [64.3,'philosophy',verse,4],[67.34,'mythology',verse,5],[69.82,'floating city',verse,6],
   [72.986,'decor',verse,7],[76.403,'responsibility',verse,8],[79.78,'stability',verse,9],
   [82.617,'task',verse,10],[85.677,'facility',verse,11],

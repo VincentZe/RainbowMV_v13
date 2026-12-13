@@ -2,6 +2,7 @@ import type { Ctx } from '../draw';
 import { hash2 } from '../util';
 import { dot, mod, path, pose, ramp, ray, ring, sin, cos, silk, tau, PI, type Sound } from './design';
 import { spiral } from './candy';
+import { pluck, chord } from '../data';
 import { ease } from '../util';
 
 export const black='#101416', white='#e5eae6', orange='#ff4d19', cyan='#39eed7', metal='#394348';
@@ -52,7 +53,8 @@ function circuit(c:Ctx,s:Sound,side:number,light:boolean) {
   const fg=light?black:white,bg=light?white:black;
   for(let j=-3;j<=3;j++) {
     const i=j+3,y=j*104, via=756+Math.abs(j)*46, h=j*41, elbow=474+(3-Math.abs(j))*49;
-    const trace=new Path2D(`M335 ${h} H${elbow} L${elbow+Math.abs(y-h)} ${y} H1710`);
+    const hit=s.t<22?pluck(s.t,i):0;
+    const trace=new Path2D(`M335 ${h} H${elbow} L${elbow+Math.abs(y-h)} ${y} Q1010 ${y+hit*122} 1710 ${y}`);
     path(c,trace,fg,19);path(c,trace,silk[i],12);
     const dir=j<0?-1:1;
     for(let k=0;k<3;k++) {
@@ -80,12 +82,17 @@ export function turbine(c:Ctx,s:Sound,p:number,mode:number) {
   const z=light?.86+8.48*(1-pull)+.68*(1-seat)+.31*ramp(.8,.96,p):.87+.38*sin(p*PI);
   bed(c,s,light);
   pose(c,960+220*sin(p*tau)*seat,540,z,.17*sin(p*tau));
+  const notes=chord(t);
   for(const side of [-1,1])circuit(c,s,side,light);
   rotor(c,458,t*.56+1.24*seat,col);
   for(let i=0;i<24;i++) {
     pose(c,0,0,1,tau*i/24-.24*t);
     path(c,'M-53 -465 V-492 L-39 -506 H48 V-465Z',black);
     ray(c,-39,-486,31,-486,i%3?metal:col,9);
+    if(t<22){
+      const r=517+notes[i%12]*188;
+      ray(c,0,-517,0,-r,black,20);ray(c,0,-517,0,-r,silk[i%7],12);
+    }
     for(let j=0;j<5;j++)ray(c,10*j-39,-470,10*j-39,-479,white,2);
     c.restore();
   }

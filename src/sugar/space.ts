@@ -3,13 +3,14 @@ import type { Ctx } from '../draw';
 import { ease } from '../util';
 import { cos, sin, tau, silk, mod, ramp, type Sound } from './design';
 import { black, white, orange, cyan, rect } from './plant';
+import { rhythm } from './percussion';
 
-type V = [number,number,number];
+export type V = [number,number,number];
 const steel='#738a93', dim='#364955', deep='#121f28', coal='#090f16';
 
 // Project the structural drawing with a perspective camera. Clip each crossing
 // at the near plane so the rails can go right past the lens without flipping.
-class Draft {
+export class Draft {
   camera:PerspectiveCamera;
   constructor(private c:Ctx,eye:V,focus:V,roll:number,fov=58){
     this.camera=new PerspectiveCamera(fov,16/9,.32,500);
@@ -89,17 +90,19 @@ export function hall(c:Ctx,s:Sound,p:number,mode:number) {
   }
 }
 
-function circle(r:number,y:number,a=0,span=tau,n=72):V[]{
+export function circle(r:number,y:number,a=0,span=tau,n=72):V[]{
   return Array.from({length:n+1},(_,i)=>[r*cos(a+span*i/n),y,r*sin(a+span*i/n)]);
 }
 
 export function transport(c:Ctx,s:Sound,p:number,mode:number) {
-  const t=s.t, step=ramp(.36,.74,p),a=mode?1.37-step:.22+step*.86;
+  const timed=mode===2, r=rhythm(s.t);
+  const t=s.t, step=timed?.41:ramp(.36,.74,p),a=mode?1.37-step:.22+step*.86;
   const d=new Draft(c,[10*sin(a),4+step*5,10*cos(a)],[0,0,-3],-.17+.35*p,54);
   rect(c,0,0,1920,1080,coal);
   const pos=(i:number,z:number):V=>{
     const q=ramp(-13,4,z);
-    return [(i-3)*(.43+1.33*q),.51*sin(z*.55+i*.38-t*2)+(i-3)*.56*(1-q),z];
+    const wave=timed?1.26*r.banks[i%3]+.38*r.backbeat:.51*sin(z*.55+i*.38-t*2);
+    return [(i-3)*(.43+1.33*q),wave+(i-3)*.56*(1-q),z];
   };
   for(let k=-24;k<=24;k++){
     d.line([-24,-3,k],[24,-3,k],dim,1.2);d.line([k,-3,-24],[k,-3,24],dim,1.2);
@@ -119,23 +122,24 @@ export function transport(c:Ctx,s:Sound,p:number,mode:number) {
       d.draw(track.map(([x,y,z])=>[x+offset,y,z]),offset?steel:silk[i],offset?1.7:5);
     }
     for(let n=0;n<13;n++) {
-      const z=mod(n*2.5+t*5.2+i*.42,32.5)-20, [x,y]=pos(i,z);
+      const z=mod(n*2.5+(timed?r.turn*1.65+t*.94:t*5.2)+i*.42,32.5)-20, [x,y]=pos(i,z);
       const unit=(y:number):V[]=>[[x-.22,y,z-.42],[x+.22,y,z-.42],[x+.22,y,z+.42],[x-.22,y,z+.42]];
       const top=y+.19+.16*s.body;
       d.plate(unit(y),deep,steel);
       for(const dx of [-.22,.22])for(const dz of [-.42,.42])d.line([x+dx,y,z+dz],[x+dx,top,z+dz],white);
-      d.plate(unit(top),silk[i],white);
+      d.plate(unit(top),timed&&r.hat>.45&&n%3===1?white:silk[i],white);
       if(n%3===0)d.line([x,-3,z],[x,y,z],steel,1.3);
     }
   }
 }
 
 export function separator(c:Ctx,s:Sound,p:number,mode:number){
-  const t=s.t,a=p*2.86+mode, light=mode===1, accent=light?orange:cyan;
+  const timed=mode===2,rhythmNow=rhythm(s.t);
+  const t=s.t,a=timed?.72:p*2.86+mode, light=mode===1, accent=light?orange:cyan;
   const fg=light?black:white, bg=light?'#e3e8e5':coal, guide=light?'#9cacab':dim;
-  const lift=ease.outBack(ramp(.04,.53,p))-ramp(.73,1,p),h=.27+lift*.86;
+  const lift=ease.outBack(ramp(.04,.53,p))-ramp(.73,1,p),h=timed?1.02-.67*rhythmNow.drive:.27+lift*.86;
   const r=12.3+3.3*lift-3.8*p**3;
-  const d=new Draft(c,[r*cos(a),4.8+8.6*sin(p*3.14),r*sin(a)],[0,0,0],.21-.44*p,47);
+  const d=timed?new Draft(c,[8,5.4,10],[0,0,0],0,48):new Draft(c,[r*cos(a),4.8+8.6*sin(p*3.14),r*sin(a)],[0,0,0],.21-.44*p,47);
   rect(c,0,0,1920,1080,bg);
   for(let j=-20;j<=20;j++) {
     d.line([j,-5,-22],[j,-5,22],guide,1);d.line([-22,-5,j],[22,-5,j],guide,1);
@@ -146,7 +150,7 @@ export function separator(c:Ctx,s:Sound,p:number,mode:number){
     d.draw(circle(5.18,0,u,.24,12),guide,2);
   }
   for(let j=-3;j<=3;j++) {
-    const y=j*h, u=t*(j%2?1:-1)*.68+j;
+    const y=j*h, u=(timed?rhythmNow.turn*.68:t*.68)*(j%2?1:-1)+j;
     const radius=3.72-.23*Math.abs(j)+.15*s.body;
     d.draw(circle(radius,y-.16),fg,3);
     d.draw(circle(radius,y),silk[j+3],9);
