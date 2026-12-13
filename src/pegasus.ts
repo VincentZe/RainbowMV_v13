@@ -148,17 +148,49 @@ export function wingPass(c:Ctx,t:number) {
   flightWing(c,0);c.restore();
 }
 
-export function pursuit(c:Ctx,t:number,x:number,y:number,s:number,roll:number,lead:number) {
-  const scale=.535*s, q=phase(t)-phase(33.57), tail=roll+rearTailAngle(q);
-  // Project (754,1165) in the chase drawing, relative to its tail joint.
-  const ox=x+scale*(8*Math.cos(roll)-118*Math.sin(roll)+45*Math.cos(tail)-275*Math.sin(tail));
-  const oy=y+scale*(8*Math.sin(roll)+118*Math.cos(roll)+45*Math.sin(tail)+275*Math.cos(tail));
+function bankPose(t:number) {
+  const a=t-bankBeat, q=Math.max(0,(t-34.88)/.77), rise=smooth(q);
+  const steer=Math.sin(a*3.49-.42);
+  const x=lerp(948+207*steer,729,rise)+1320*q*q/(.34+q);
+  const y=lerp(675+92*Math.cos(a*4.65),738,rise)-1120*q*q;
+  const roll=lerp(.39*Math.cos(a*3.49),.81,smooth(q*1.55));
+  const s=(.91+.15*Math.cos(a*4.65)+.43*(1-smooth(a/.43)))*(1-.46*rise);
+  return {x,y,s,roll};
+}
+
+// A strip of past tail joints instead of a cone fixed to the screen. Once
+// the flier banks over the cornice the wake follows it up, one span later.
+export function wakePoint(t:number,u:number) {
+  const climb=smooth((t-34.93)/.77), whip=smooth((t-35.58)/.77);
+  // Keep the first span tangent to the hair before letting the bank pull it sideways.
+  const drift=smooth(u/.43), time=t-u*(.48+.31*climb)*lerp(drift,1,climb);
+  const {x,y,s,roll}=bankPose(time);
+  const scale=.535*s, tail=roll+rearTailAngle(phase(time)-phase(33.57));
+  // (723, 1412) in the rear drawing, measured from its (709, 890) pivot.
+  const ox=x+scale*(8*Math.cos(roll)-118*Math.sin(roll)+14*Math.cos(tail)-522*Math.sin(tail));
+  const oy=y+scale*(8*Math.sin(roll)+118*Math.cos(roll)+14*Math.sin(tail)+522*Math.cos(tail));
+  const sweep=lerp(568*(.21-Math.sin(tail)),181*Math.sin(t*3.5-u*3.2)-roll*417,drift);
+  return {
+    x:ox+u*lerp(sweep,-735,climb)
+      +climb*(212*Math.sin(Math.PI*u)-820*u**3),
+    y:oy+u*((568+351*u)*(1-.71*climb)-1450*whip)+112*climb*Math.sin(Math.PI*u),
+    width:(12.1*s+u*(97+44*u)*lerp(.32,1,drift)*(1-.74*climb))*(1-.9*whip),
+  };
+}
+
+export function pursuit(c:Ctx,t:number) {
+  if(t>36.35)return;
+  const {x,y,s,roll}=bankPose(t);
+  const scale=.535*s, q=phase(t)-phase(33.57);
+  const path=Array.from({length:81},(_,j)=>wakePoint(t,j/80));
   ribbon(c,t,(u,v)=>{
-    const width=15.8*s+u*(lerp(97,43,lead)+44*u);
-    return [ox+u*(248*Math.sin(t*3.5-u*3.2)-roll*560)*(1-lead)+width*v,
-      oy+u*u*329+u*562];
+    const k=u*80,i=Math.min(79,Math.floor(k)),f=k-i;
+    const a=path[i],b=path[i+1],h=path[Math.max(0,i-1)];
+    const angle=Math.atan2(h.x-b.x,b.y-h.y);
+    const w=v*lerp(a.width,b.width,f);
+    return [lerp(a.x,b.x,f)+w*Math.cos(angle),lerp(a.y,b.y,f)+w*Math.sin(angle)];
   },true);
-  if(s<=0)return;
+  if(y< -480)return;
   c.save();c.translate(x,y);c.rotate(roll);c.scale(scale,scale);c.translate(-701,-772);
   chase(c,q);c.restore();
 }

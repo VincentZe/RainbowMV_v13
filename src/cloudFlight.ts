@@ -1,5 +1,7 @@
 import * as T from 'three';
-import { cloudsdale, compassR, compassY, flyingPorch } from './cloudsdale';
+import { beacon, compassR, compassY, crown, flyingPorch, wrapFrieze } from './cloudsdale';
+import { flightRenderer } from './starFlight';
+import { temple } from './temple';
 import { type Ctx, vGradient } from './draw';
 import { bankBeat, pursuit } from './pegasus';
 import { rhythm } from './rhythm';
@@ -16,30 +18,45 @@ function flightTime(t:number) {
 
 // The compass on the pediment is both the flight target and the factory iris.
 export function sight(t:number) {
-  const travel=flightTime(t), left=Math.max(0,36.42-travel), lock=smooth((t-35.15)/.99);
-  const s=1/(.021+.326*left+.157*left*left+.041*Math.max(0,left-.79)**3);
+  const travel=flightTime(t), left=Math.max(0,36.43-travel), lock=smooth((t-35.1)/.99);
+  const s=1/(.013+.29*left+.16*left*left+.04*Math.max(0,left-.79)**3);
   const a=travel-bankBeat;
-  const x=960+(257*Math.cos(3.1*a)-137*Math.sin(2.2*a))*(1-lock);
-  const y=lerp(355+77*Math.sin(a*3.45),540,lock);
-  const roll=(.205*Math.sin(3.2*a-.71)-.038)*(1-lock);
-  return {x,y,s,roll,r:compassR*s};
+  const x=960+(389*Math.cos(3.1*a)-189*Math.sin(2.2*a))*(1-lock);
+  const y=lerp(402+106*Math.sin(a*3.45)+131*smooth((t-34.65)/.72),540,lock);
+  const roll=(.29*Math.sin(3.2*a-.71)-.042)*(1-lock);
+  const yaw=(-.62+.13*Math.cos(5*a)+1.47*smooth((a-.73)/.97))*(1-smooth((t-35.05)/.72));
+  const pitch=(.17+.17*Math.sin(3.65*a))*(1-smooth((t-35.11)/.66));
+  return {x,y,s,roll,yaw,pitch,r:compassR*s};
 }
 
 const focal=1130;
 const cam=new T.PerspectiveCamera(Math.atan(540/focal)*360/Math.PI,W/H,4,6700);
 const pt=new T.Vector3();
 
+function buildCity() {
+  const gl=flightRenderer(),city=temple(1.65),world=new T.Scene(),pivot=new T.Group();
+  const lens=new T.PerspectiveCamera(Math.atan(540/focal)*360/Math.PI,W/H,2,9000);
+  world.add(pivot);pivot.add(city.group);city.group.position.y=compassY;
+  return (c:Ctx,t:number,{x,y,s,roll,pitch,yaw}:ReturnType<typeof sight>)=>{
+    lens.position.set(0,0,focal/s);
+    pivot.position.set((x-960)/s,(540-y)/s,0);
+    pivot.rotation.set(pitch,yaw,-roll,'ZXY');
+    city.update(t,-1);gl.render(world,lens);c.drawImage(gl.domElement,0,0);
+  };
+}
+let drawCity:ReturnType<typeof buildCity>|undefined;
+
 // Sample a mote twice over the shutter, as in the opening. Log depth keeps
 // the fast near layer populated while each mote accelerates past the lens.
 function slipstream(c:Ctx,t:number,aim:ReturnType<typeof sight>,kick:number,hat:number) {
-  const shutter=.071, prev=sight(t-shutter);
+  const shutter=.087, prev=sight(t-shutter);
   const fade=1-smooth((t-35.96)/.28);
   if(!fade)return;
-  const depth=(time:number)=>2.46*(flightTime(time)-bankBeat)+1.16*Math.max(0,time-35.39);
+  const depth=(time:number)=>3.42*(flightTime(time)-bankBeat)+1.16*Math.max(0,time-35.39);
   const now=depth(t), delta=now-depth(t-shutter);
   const colors=['#fffbeb','#ffffff','#ffffff','#fff7cd','#87dffb','#c6acff'];
   c.save();
-  for(let i=0;i<183;i++) {
+  for(let i=0;i<223;i++) {
     const fast=i%5===0, power=hash2(i,412), rate=.79+power*.44;
     const q=(hash2(i,74)+now*rate/3.04)%1;
     const d=91*Math.exp(3.04*q), theta=hash2(i,42)*Math.PI*2;
@@ -93,10 +110,10 @@ function sun(c:Ctx,x:number,y:number,r:number) {
 
 export function flyway(c:Ctx,t:number) {
   const a=flightTime(t)-bankBeat, aim=sight(t), {x,y,s,roll}=aim,{kick,hat}=rhythm(t);
-  const launch=smooth((t-35.46)/.764),steer=Math.sin(a*3.44-.42);
+  const launch=smooth((t-34.94)/.73),steer=Math.sin(a*3.44-.42);
   c.fillStyle=vGradient(c,[[0,'#56d8f4'],[.48,'#a6eff7'],[.79,'#ffedcd'],[1,'#ffb4b0']]);c.fillRect(0,0,W,H);
   sun(c,x+260+290*steer,y-168,290+30*kick);
-  const z=focal/s, dx=324*steer*(1-launch), dy=94*Math.cos(3*a)*(1-launch);
+  const z=focal/s, dx=399*steer*(1-launch), dy=132*Math.cos(3*a)*(1-launch);
   cam.position.set(dx,dy,z);cam.updateMatrixWorld();
   function screen(px:number,py:number,pz:number) {
     pt.set(px,-py,pz).project(cam);
@@ -113,11 +130,18 @@ export function flyway(c:Ctx,t:number) {
       c.beginPath();c.ellipse(p.x,p.y+w*.52,w,w*.91,0,0,Math.PI*2);c.fill();
     }
   }
-  cloudsdale(c,0,-compassY*s,s,t);
-  for(const [i,station] of [95,510,985,1510,2060,2590,3150].entries()) {
+  c.restore();
+  (drawCity??=buildCity())(c,t,aim);
+  c.save();c.translate(x,y);c.rotate(roll);
+  // Return to vector ink when square to the pediment for a pixel-sharp dive.
+  if(t>35.77){
+    c.save();c.scale(s,s);c.translate(0,-compassY);c.lineJoin=c.lineCap='round';
+    c.globalAlpha=smooth((t-35.77)/.1);wrapFrieze(c,t);crown.paint(c,t,-1);c.restore();
+  }
+  for(const [i,station] of [105,430,840,1240,1710,2130,2520,3100,3740].entries()) {
     if(z<=station+4)continue;
     for(const side of [-1,1]) {
-      const p=screen(side*(538+hash2(i,side)*263),[349,274,377,239,340,228,301][i]+side*73,station);
+      const p=screen(side*(525+hash2(i,side)*226),[349,274,377,239,340,228,301,269,324][i]+side*73,station);
       // A nearby colonnade can still clip a corner as the camera banks.
       const cx=x+p.x*Math.cos(roll)-(p.y-62*p.k)*Math.sin(roll);
       if(Math.abs(cx-W/2)>W/2+254*p.k)continue;
@@ -125,17 +149,17 @@ export function flyway(c:Ctx,t:number) {
     }
   }
   c.restore();
+  // Three close fly-bys mark the depth travelled, alternating shoulders.
+  for(const [i,station] of [2620,1720,1095].entries()) {
+    const side=i===1?1:-1, depth=z-station;
+    if(depth<226||depth>1090)continue;
+    const k=focal/depth, lateral=side*(448+25*i)*k;
+    c.save();c.translate(960,540);c.rotate(roll*.78);
+    c.translate(lateral,-233*k);c.scale(k,k);
+    c.globalAlpha=smooth((1090-depth)/457);beacon(c,side);c.restore();
+  }
   nearClouds(c,t,aim);
   slipstream(c,t,aim,kick,hat);
-  const horseX=lerp(955+182*steer,x,launch),horseY=lerp(668+68*Math.cos(a*4.65),y,launch);
-  const size=(.91+.15*Math.cos(a*4.65)+.43*(1-smooth(a/.43)))*(1-launch);
-  const bank=.31*Math.cos(a*3.44)*(1-launch);
-  pursuit(c,t,horseX,horseY,size,bank,launch);
-  const glint=1-smooth(Math.abs(t-33.57)/.22);
-  if(glint>0) {
-    const edge=36+(t-33.57)*268;
-    sun(c,horseX+size*(edge*Math.cos(bank)+228*Math.sin(bank)),
-      horseY+size*(edge*Math.sin(bank)-228*Math.cos(bank)),125*glint);
-  }
-  if(t>35.63) sun(c,x,y,235*Math.sin(Math.PI*smooth((t-35.63)/.74))+.01);
+  pursuit(c,t);
+  if(t>35.68) sun(c,x,y,213*Math.sin(Math.PI*smooth((t-35.68)/.58))+.01);
 }

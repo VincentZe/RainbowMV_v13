@@ -127,7 +127,7 @@ export function tale(c: Ctx, t: number) {
       letters(c,'get to',0,268,510,94,cue(2,6),-.12,true);c.restore();
     }
     if(t>35.65) {
-      c.save();c.translate(1495+895*smooth((t-36.18)/.2),331);c.rotate(.13);
+      c.save();c.translate(1584+810*smooth((t-36.12)/.17),331);c.rotate(.13);
       letters(c,'know',0,0,668,176,cue(2,8),.26,true);
       letters(c,'it',25,183,422,183,cue(2,9),-.07);c.restore();
     }

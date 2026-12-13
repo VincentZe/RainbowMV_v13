@@ -115,21 +115,7 @@ function sanctuary(c:Ctx) {
   }
 }
 
-// These return walls are perpendicular to the paper facade. The front-most
-// column is shared with the elevation, so the corner has only one capital.
-export function sidePorch(c:Ctx) {
-  c.save();c.lineCap=c.lineJoin='round';c.translate(0,194);
-  path(c,'M-85 -311 H85 V-82 H-85Z','#575084');
-  column(c,-51,-282,1);column(c,18,-282,1);
-  path(c,'M-85 -342 H85 V-281 H-85Z','#e4d6db');
-  path(c,'M-85 -332 H85 M-85 -293 H85',null,gold,7);
-  for(let x=-68;x<=68;x+=34)path(c,`M${x} -325 V-302`,null,blue,13);
-  path(c,'M-85 -109 H85 V-52 H-85Z','#c2aed1');
-  path(c,'M-85 -108 H85 M-85 -92 H85 M-85 -76 H85',null,ivory,5);
-  path(c,'M-85 -342 H85 V-52 H-85Z','#46367342',ink,0);c.restore();
-}
-
-function peristyle(c:Ctx,t:number) {
+function peristyle(c:Ctx,t:number,flat=true) {
   // Keep the source on the same depth plane as the lip of the stair.
   const wave=6*Math.sin(3*t);
   for(let i=0;i<6;i++) {
@@ -137,7 +123,7 @@ function peristyle(c:Ctx,t:number) {
     path(c,`M${x} -101 Q${x*.49+wave} -152 ${x*.16} -206 L${next*.16} -206 Q${next*.49+wave} -152 ${next} -101Z`,colours[i],ink,0);
   }
   flare(c,0,-208,22+6*Math.sin(t*4),ivory);
-  for(let i=0;i<8;i++)column(c,(i-3.5)*78,-282,1);
+  if(flat)for(let i=0;i<8;i++)column(c,(i-3.5)*78,-282,1);
   // Continuous architrave, gold metopes and blue triglyphs.
   path(c,'M-311 -343 H311 V-281 H-311Z',ivory,ink,4);
   path(c,'M-311 -301 H311 M-312 -328 H312',null,ink,3);
@@ -261,10 +247,12 @@ type Plate = {
   paint:(c:Ctx,t:number,age:number)=>void;
 };
 export const crown:Plate={y:-411,z:0,w:700,h:188,paint:pediment};
+export const arcade:Plate={y:-193,z:0,w:728,h:320,paint:(c,t)=>peristyle(c,t)};
+export const wrapFrieze=(c:Ctx,t:number)=>peristyle(c,t,false);
 export const plates:Plate[]=[
-  {y:-222,z:-186,w:1300,h:505,paint:skyline},
-  {y:-185,z:-43,w:540,h:250,paint:sanctuary},
-  {y:-193,z:0,w:728,h:320,paint:peristyle},
+  {y:-222,z:-314,w:1300,h:505,paint:skyline},
+  {y:-185,z:-92,w:540,h:250,paint:sanctuary},
+  arcade,
   crown,
   {y:95,z:3,w:818,h:310,paint:charms},
   {y:8,z:6,w:1030,h:256,paint:spring},
@@ -282,6 +270,17 @@ export function flyingPorch(c:Ctx,side:number) {
   grove(c,104*side,-19,142);grove(c,-96*side,-13,86);
   portico(c,-6*side,-39,side>0 ? .54 : .61,side>0?clay:blue,side>0?6:4);
   billow(c,0,0,1,side);c.restore();
+}
+
+// Freestanding markers along the approach, in the same order as the temple.
+export function beacon(c:Ctx,side:number) {
+  c.save();c.scale(side*3.3,3.3);c.lineJoin='round';
+  column(c,0,0,1);billow(c,1,186,.49);
+  path(c,'M-30 0 H30 L26 -10 H-26Z',ivory,ink,3);
+  path(c,'M-22 -10 L0 -37 L22 -10Z',blue,ink,3);
+  flare(c,0,-37,17,gold,2);
+  path(c,'M-10 12 H10 V97 L0 84 L-10 97Z',side>0?'#ed707b':'#3cb5b4',ink,1.6);
+  flare(c,0,46,7,ivory);c.restore();
 }
 
 // A single scalloped contour per depth, so the rear clouds never show

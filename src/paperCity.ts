@@ -4,7 +4,8 @@ import { LINES } from './data';
 import { rhythm } from './rhythm';
 import { flightRenderer } from './starFlight';
 import { candy, cityBank, citySky, cloudCity, letters, star } from './storybook';
-import { crown, crownY, plates, sidePorch } from './cloudsdale';
+import { crown, crownY, plates } from './cloudsdale';
+import { temple } from './temple';
 import { H, W, ease, hash2, lerp, smooth } from './util';
 
 const focal=1200, tau=Math.PI*2, cream='#fff7dc', plum='#46284e';
@@ -77,17 +78,7 @@ function build() {
   const words=sheet(world,1840,725,17);
   // Keep the lettering registered to the moving page but printed over its rim.
   words.material.depthTest=false;
-  const island=new T.Group();world.add(island);
-  const pieces=plates.map((p,i)=>({p,...sheet(island,p.w,p.h,i+1)}));
-  const spire=pieces[plates.indexOf(crown)].mesh;
-  const porches=[-1,1].map(side=>{
-    const panel=sheet(island,168,308,2.5);
-    panel.material.side=T.FrontSide;
-    panel.mesh.rotation.y=side*Math.PI/2;
-    panel.mesh.position.x=side*290;panel.mesh.position.y=194;
-    panel.paint(g=>{g.scale(-side,1);sidePorch(g);});
-    return panel.mesh;
-  });
+  const {group:island,spire,update}=temple();world.add(island);
   const flakes=Array.from({length:36},(_,i)=>{
     const s=sheet(world,112,112,plates.length+1);
     s.paint(c=>{star(c,0,0,48,i%3?cream:'#ffdb69',i,i%3?4:5);});
@@ -153,17 +144,7 @@ function build() {
     island.position.set(x*(1+z/focal)+extra*twitch*43,y+extra*(105*twitch-23*wind),-focal);
     island.rotation.set(.14*Math.sin(orbit*Math.PI),(-.84+1.20*orbit)*extra,extra*(.047*Math.sin(t*2.36)-.107*twitch));
     island.scale.setScalar(size);
-    for(const wall of porches) {
-      wall.scale.x=extra;wall.position.z=-83*extra;
-    }
-    for(const {mesh,paint,p} of pieces) {
-      const lift=p===crown?extra*11*Math.sin(age*27)*Math.exp(-age*5.8):0;
-      mesh.position.set(0,-p.y+lift,p.z*extra);
-      paint(g=>{
-        g.translate(0,-p.y);g.lineJoin=g.lineCap='round';
-        p.paint(g,t,hit);
-      });
-    }
+    update(t,hit,extra,extra*11*Math.sin(age*27)*Math.exp(-age*5.8));
     gl.render(world,cam);c.drawImage(gl.domElement,0,0);
     if(t>68.64&&extra>0){
       pin.set(0,crown.y-crownY,0).applyMatrix4(spire.matrixWorld).project(cam);

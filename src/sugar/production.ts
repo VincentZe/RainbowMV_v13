@@ -4,7 +4,7 @@ import { invLerp, lerp } from '../util';
 import { cos, dot, mod, path, PI, pose, ramp, ray, ring, silk, sin, sound, tau, type Sound } from './design';
 import { hammer, rhythm, type Rhythm } from './percussion';
 import { cyan, label, metal, orange, rect, turbine, white } from './plant';
-import { circle, Draft, hall, type V } from './space';
+import { circle, Draft, hall, hallProgress, type V } from './space';
 
 const coal='#090f16', steel='#799099', dim='#30414b';
 
@@ -136,7 +136,7 @@ function mill(c:Ctx,s:Sound,r:Rhythm){
     c.beginPath();c.arc(0,0,406,0,tau);c.clip();
     const scale=lerp(1/2.96,.76,ramp(40.53,40.96,t));
     c.scale(scale,scale);c.translate(-960,-540);
-    hall(c,s,invLerp(39.514,41.91,t),0);c.restore();
+    hall(c,s,hallProgress(t),0);c.restore();
   }
   drum(c,s,r,chord(t));
   if(t>46.36){
@@ -276,7 +276,7 @@ function dies(c:Ctx,s:Sound,r:Rhythm) {
 
 export function production(c:Ctx,t:number) {
   const s=sound(t),r=rhythm(t);
-  if(t<40.53) return hall(c,s,invLerp(39.514,41.91,t),0);
+  if(t<40.53){hall(c,s,hallProgress(t),0);return;}
   if(t<47.771)return mill(c,s,r);
   if(t<59.299)refinery(c,s,r);
   else turbine(c,s);

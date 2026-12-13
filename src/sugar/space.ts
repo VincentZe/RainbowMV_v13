@@ -42,6 +42,13 @@ export class Draft {
   }
 }
 
+// The camera is already dollying when the shutter opens. The pre-roll meets
+// the production move with the same position and forward velocity at 39.514.
+export function hallProgress(t:number) {
+  const u=(t-39.514)/(41.91-39.514);
+  return u<0 ? .48*u+.52*Math.expm1(u*3)/3 : Math.min(u,1);
+}
+
 export function hall(c:Ctx,s:Sound,p:number,mode:number) {
   const t=s.t, v=mode===1, rush=ramp(.61,.96,p);
   const burst=mode===0?ramp(.34,.45,p):0;
@@ -86,6 +93,8 @@ export function hall(c:Ctx,s:Sound,p:number,mode:number) {
     d.draw(cable,black,11);d.draw(cable,silk[j],5.5);
     c.save(); c.setLineDash([13,143]);c.lineDashOffset=-t*415+j*17;d.draw(cable,white,3);c.restore();
   }
+  const vanishing=new Vector3(0,0,z-1000).project(d.camera);
+  return {x:960*(1+vanishing.x),y:540*(1-vanishing.y)};
 }
 
 export function circle(r:number,y:number,a=0,span=tau,n=72):V[]{
