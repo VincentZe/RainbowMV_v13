@@ -2,7 +2,8 @@
 <html lang="zh">
 <head>
   <meta charset="utf-8" />
-  <title>Rainbow Factory · MV v13 (pdoom opening study)</title>
+  <title>Rainbow Factory · Sugar Works</title>
+  <link rel='icon' href='data:,' />
   <style>
     html, body { margin: 0; height: 100%; background: #000; color: #ccc; font: 13px Consolas, monospace; overflow: hidden; }
     #stage { position: absolute; inset: 0 0 56px 0; display: flex; align-items: center; justify-content: center; }
@@ -16,6 +17,12 @@
     body.render #stage { inset: 0; }
     body.hide #ui { display: none; }
     body.hide #stage { inset: 0; }
+    @media (max-width: 800px) {
+      #ui { gap: 8px; padding: 0 8px; white-space: nowrap; }
+      #ui > span:last-child { display: none; }
+      #play, #time { flex-shrink: 0; }
+      #scene { max-width: 24%; overflow: hidden; text-overflow: ellipsis; }
+    }
   </style>
 </head>
 <body>

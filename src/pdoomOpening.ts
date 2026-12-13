@@ -1,5 +1,5 @@
-import { A, beatAt, barPulse, feat, pulse } from './data';
-import { Ctx, FONT_DISPLAY, FONT_MONO, font } from './draw';
+import { A, beatAt, barPulse, beatPulse, feat, liveEnergy, liveHit, pulse } from './data';
+import { Ctx, FONT_DISPLAY, FONT_MONO, font, rainbowStripes } from './draw';
 import { H, W, RAINBOW, clamp, ease, hash2, invLerp, lerp, smooth } from './util';
 
 const INK = '#0a0a0b';
@@ -392,4 +392,95 @@ export function pdoomTitle(ctx: Ctx, t: number) {
   mono(ctx, 28, BONE); ctx.globalAlpha = p3; ctx.fillText('A SPECTRAL SIGNAL IS A MACHINE WITH A MEMORY.', 164, 908); ctx.globalAlpha = 1;
   mono(ctx, 22, ASH); ctx.globalAlpha = p4; ctx.fillText('calibration complete / proceed to vocal channel', 164, 956); ctx.globalAlpha = 1;
   if (k > 0.05) { fill(ctx, `rgba(255,77,18,${k * 0.08})`); }
+}
+
+/** Continuous opening pass: the camera travels through one signal instead of changing static plates. */
+export function pdoomPrologue(ctx: Ctx, t: number) {
+  const e = liveEnergy(t);
+  const hit = Math.max(liveHit(t), pulse('kick', t, 22, 0.08) * 0.75, beatPulse(t, 18) * 0.18);
+  const beam = smooth(invLerp(0.45, 3.5, t));
+  const route = smooth(invLerp(2.8, 15.8, t));
+  const lock = smooth(invLerp(14.8, 21.4, t));
+  const title = smooth(invLerp(20.7, 27.25, t));
+  const exit = smooth(invLerp(27.35, 27.7875, t));
+  const drift = ease.inOutCubic(invLerp(0, 27.7875, t));
+  const cx = 340 + 730 * drift + Math.sin(t * 0.37) * 46;
+  const cy = 550 + Math.sin(t * 0.51) * 52 - 30 * route;
+  const zoom = 1 + 0.08 * drift + 0.045 * hit + 0.018 * e;
+  const sx = Math.sin(t * 0.83) * 20 + (hash2(Math.floor(t * 24), 1) - 0.5) * hit * 12;
+  const sy = Math.cos(t * 0.61) * 13 + (hash2(Math.floor(t * 24), 2) - 0.5) * hit * 8;
+
+  fill(ctx, INK);
+  ctx.save();
+  ctx.translate(W / 2 + sx, H / 2 + sy);
+  ctx.rotate(Math.sin(t * 0.22) * 0.012 + hit * 0.004);
+  ctx.scale(zoom, zoom);
+  ctx.translate(-W / 2 - (drift - 0.5) * 240, -H / 2);
+  grid(ctx, Math.sin(t * 0.2) * 18, Math.cos(t * 0.17) * 12, 1, true);
+  cropMarks(ctx, BONE, 0.36 + 0.12 * route);
+
+  mono(ctx, 18, ASH); ctx.fillText('SIGNAL BLOOM / CONTINUOUS CALIBRATION', 112, 118);
+  ctx.textAlign = 'right'; ctx.fillText('AUDIO-LOCK ' + String(Math.round(e * 100)).padStart(3, '0'), W - 112, 118); ctx.textAlign = 'left';
+  line(ctx, BONE, 1, 0.35); ctx.beginPath(); ctx.moveTo(112, 148); ctx.lineTo(W - 112, 148); ctx.stroke();
+
+  const px = cx, py = cy;
+  line(ctx, SIGNAL, 3 + 4 * hit, 0.75 + 0.2 * hit);
+  ctx.beginPath(); ctx.moveTo(-120, py + 34);
+  for (let i = 0; i <= 80; i++) {
+    const u = i / 80; const x = -120 + u * (px + 170); const y = py + 34 - u * 30 + Math.sin(u * 16 + t * 2.4) * (12 + 50 * route) * u;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+
+  const glow = 0.35 + 0.65 * beam + 0.8 * hit;
+  prism(ctx, px, py, 0.72 + 0.12 * route + 0.05 * hit, Math.sin(t * 0.42) * 0.05 + hit * 0.04, 0.45 + 0.5 * beam);
+  spark(ctx, px + 20, py + 8, 5 + 4 * hit, glow);
+
+  for (let i = 0; i < 7; i++) {
+    const color = RAINBOW[i % RAINBOW.length];
+    const y0 = py + 8 + (i - 3) * 5;
+    const y1 = 220 + i * 86 + Math.sin(t * 0.9 + i) * 28;
+    const endX = lerp(px + 80, W + 140, beam);
+    line(ctx, color, 2.5 + 2 * hit, 0.12 + 0.8 * beam);
+    ctx.beginPath(); ctx.moveTo(px + 36, y0); ctx.bezierCurveTo(px + 300, y0 - 80 + i * 18, endX - 280, y1 + 90, endX, y1); ctx.stroke();
+  }
+
+  if (route > 0.05) {
+    const nodes = [
+      [470, 690], [760, 430], [1050, 690], [1360, 420], [1620, 650],
+    ] as const;
+    line(ctx, BONE, 1.5, 0.18 + 0.2 * route);
+    for (let i = 0; i < nodes.length - 1; i++) {
+      const [x0, y0] = nodes[i], [x1, y1] = nodes[i + 1];
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+      ctx.beginPath(); ctx.arc(x0, y0, 20 + 10 * Math.sin(t + i), 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = i === 2 ? SIGNAL : BONE; ctx.globalAlpha = i === 2 ? 0.9 : 0.45; ctx.fillRect(x0 - 5, y0 - 5, 10, 10);
+      mono(ctx, 15, i === 2 ? SIGNAL : ASH); ctx.globalAlpha = route; ctx.fillText('NODE ' + String(i + 1).padStart(2, '0'), x0 + 28, y0 - 26);
+    }
+    ctx.globalAlpha = 1;
+    const scan = 430 + ((t * 260) % 1250); line(ctx, SIGNAL, 2, 0.55 + 0.2 * hit); ctx.beginPath(); ctx.moveTo(scan, 330); ctx.lineTo(scan, 820); ctx.stroke(); spark(ctx, scan, 585, 4 + 3 * hit, 0.8 + hit);
+  }
+
+  if (lock > 0.02) {
+    ctx.save(); ctx.globalAlpha = lock;
+    ctx.translate(1080, 560); ctx.rotate(-0.04 + Math.sin(t * 0.4) * 0.02);
+    ctx.strokeStyle = BONE; ctx.lineWidth = 2; ctx.strokeRect(-420, -170, 840, 340);
+    for (let i = 0; i < 6; i++) { line(ctx, i === 3 ? SIGNAL : BONE, i === 3 ? 4 : 1, i === 3 ? 0.9 : 0.25); ctx.beginPath(); ctx.moveTo(-360, -100 + i * 42); ctx.lineTo(350, -100 + i * 42); ctx.stroke(); }
+    ctx.restore();
+  }
+
+  if (title > 0.01) {
+    ctx.save(); ctx.globalAlpha = title; ctx.translate(190, 760);
+    const wobble = (1 - title) * 30 + hit * 12;
+    display(ctx, 164, BONE, 900); ctx.save(); ctx.beginPath(); ctx.rect(0, -190, 1500 * title, 230); ctx.clip();
+    ctx.fillStyle = rainbowStripes(ctx, -30, 20, RAINBOW, true, 0, 1460); ctx.fillText('RAINBOW', Math.sin(t * 0.5) * wobble, 0); ctx.restore();
+    display(ctx, 164, SIGNAL, 900); ctx.globalAlpha = title * (0.55 + 0.45 * lock); ctx.fillText('FACTORY', 20 + Math.sin(t * 0.7) * wobble, 170); ctx.restore();
+    mono(ctx, 24, ASH); ctx.globalAlpha = title * 0.85; ctx.fillText('THE SIGNAL IS A MACHINE WITH A MEMORY.', 194, 1000); ctx.globalAlpha = 1;
+  }
+
+  const meter = clamp(0.12 + 0.62 * e + 0.18 * hit);
+  mono(ctx, 17, ASH); ctx.fillText('ENERGY', 112, 962); line(ctx, BONE, 1, 0.3); ctx.beginPath(); ctx.moveTo(210, 956); ctx.lineTo(650, 956); ctx.stroke(); ctx.fillStyle = SIGNAL; ctx.fillRect(210, 951, 440 * meter, 10);
+  ctx.restore();
+  if (hit > 0.55) { fill(ctx, 'rgba(255,255,255,' + Math.min(0.16, hit * 0.12) + ')'); }
+  if (exit > 0) { fill(ctx, 'rgba(255,255,255,' + exit + ')'); }
 }

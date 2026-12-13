@@ -167,7 +167,7 @@ function sLine(ctx: Ctx, t: number) {
       if (x < 165 || x > 1750) continue;
       const done = dir > 0 ? x > gate : x < gate;
       const color = RAINBOW[((j + lane) % RAINBOW.length + RAINBOW.length) % RAINBOW.length];
-      drawBlock(ctx, x - 55, y + 14, 110, 46, done, done ? color : '#111112');
+      drawBlock(ctx, x - 55, y + 14, 110, 46, done ? color : '#111112', done);
       if (!done) {
         ctx.strokeStyle = '#d3cec6'; ctx.lineWidth = 1.5;
         ctx.beginPath(); ctx.arc(x, y + 38, 17, Math.PI, 0); ctx.stroke();

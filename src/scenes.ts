@@ -7,10 +7,7 @@ import {
   splitText, label, typed, sparkle, hazard, glowLine, shake,
 } from './draw';
 import { SCENES2 } from './scenes2';
-import { SCENES3 } from './scenes3';
-import { pdoomBlueprint, pdoomOpen, pdoomPlate, pdoomTitle } from './pdoomOpening';
-import { SCENES2_PDOOM } from './pdoomSegment2';
-import { pdoomDrop, pdoomVerse } from './pdoomVerse';
+import { sugarScenes } from './sugar/edit';
 
 export interface Scene { id: string; start: number; end: number; draw: (ctx: Ctx, t: number) => void }
 
@@ -27,6 +24,7 @@ export const T = {
   drop: 38.55,     // drop1, on "pegasus"
   seg1: 44.70,     // bar 29 — end of segment 1
   seg2: 87.7475,   // chorus1 start — end of segment 2
+  alone: 161.5445,
   seg3: 161.5445,  // chorus2 start — end of segment 3
   end: 229.974,    // song end — end of segment 4
 };
@@ -797,16 +795,7 @@ function sDrop(ctx: Ctx, t: number) {
   if (wf > 0.01) { ctx.fillStyle = `rgba(255,255,255,${wf})`; ctx.fillRect(0, 0, W, H); }
 }
 
-export const SCENES: Scene[] = [
-  { id: 'open-pdoom', start: T.open, end: T.sky, draw: pdoomOpen },
-  { id: 'plate-pdoom', start: T.sky, end: T.blueprint, draw: pdoomPlate },
-  { id: 'blueprint-pdoom', start: T.blueprint, end: T.title, draw: pdoomBlueprint },
-  { id: 'title-pdoom', start: T.title, end: T.verse, draw: pdoomTitle },
-  { id: 'verse-pdoom', start: T.verse, end: T.drop, draw: pdoomVerse },
-  { id: 'drop-pdoom', start: T.drop, end: T.seg1, draw: pdoomDrop },
-  ...SCENES2_PDOOM,
-  ...SCENES3,
-];
+export const SCENES: Scene[] = sugarScenes;
 
 /** Exported segments (render presets). */
 export const SEGMENTS = [
