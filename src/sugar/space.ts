@@ -96,7 +96,3 @@ export function hall(c:Ctx,s:Sound,p:number,mode:number) {
   const vanishing=new Vector3(0,0,z-1000).project(d.camera);
   return {x:960*(1+vanishing.x),y:540*(1-vanishing.y)};
 }
-
-export function circle(r:number,y:number,a=0,span=tau,n=72):V[]{
-  return Array.from({length:n+1},(_,i)=>[r*cos(a+span*i/n),y,r*sin(a+span*i/n)]);
-}

@@ -1,10 +1,11 @@
 import type { Ctx } from '../draw';
-import { chord, pluck } from '../data';
+import { chord } from '../data';
 import { invLerp, lerp } from '../util';
-import { cos, dot, mod, path, PI, pose, ramp, ray, ring, silk, sin, sound, tau, type Sound } from './design';
+import { cos, dot, path, PI, pose, ramp, ray, ring, silk, sin, sound, tau, type Sound } from './design';
 import { hammer, rhythm, type Rhythm } from './percussion';
 import { cyan, label, metal, orange, rect, turbine, white } from './plant';
-import { circle, Draft, hall, hallProgress, type V } from './space';
+import { hall, hallProgress } from './space';
+import { printTower } from './printTower';
 
 const coal='#090f16', steel='#799099', dim='#30414b';
 
@@ -144,111 +145,49 @@ function mill(c:Ctx,s:Sound,r:Rhythm){
   }
   c.restore();
   if(t>46.36){
-    c.save();c.clip();refinery(c,s,r);c.restore();
+    c.save();c.clip();refinery(c,t,r);c.restore();
   }
 }
 
-function bridge(d:Draft,x:number) {
-  for(const z of [-6,7]) {
-    d.line([x,-5,z],[x,6,z],steel,2);
-    d.line([x,-5,z],[x-4,6,z],dim);
-    d.line([x,6,z],[x-4,6,z],white,2);
-    d.line([x,5.7,z],[x-4,5.7,z],orange,3);
-  }
-  d.line([x,6,-6],[x,6,7],steel);
-}
-
-// Start flat and fan into six different elevations. The last point of
-// each rail is the front tangent of its corresponding rotor in world space.
-function rails(d:Draft,s:Sound,r:Rhythm,pitch:number) {
-  const t=s.t;
-  for(let i=0;i<silk.length;i++) {
-    const j=i-2.5, col=silk[i], k=r.banks[i%3], accent=Math.abs(pluck(t,i));
-    const point=(x:number):V=>{
-      const q=ramp(-22,-8,x), rise=ramp(-16,-3,x);
-      return [x,j*pitch*q+(1-rise)*(.63*k+.34*accent),3.6+j*1.06*(1-q)];
-    };
-    const track=Array.from({length:81},(_,l)=>point(-40+l*.5));
-    for(const dy of [-.21,.21])d.draw(track.map(([x,y,z])=>[x,y+dy,z]),steel,1.5);
-    d.draw(track,coal,14);d.draw(track,col,6+accent*7);
-    const stop=-12.5+j*.69, [x,y,z]=point(stop);
-    const reach=.51+k*1.45+accent*.54;
-    for(const side of [-1,1]) {
-      const tip=x+side*reach, end=tip+side*2.1;
-      d.plate([[tip,y-.14,z+.17],[tip+side*.23,y-.34,z+.17],[end,y-.34,z+.17],
-        [end,y+.34,z+.17],[tip+side*.23,y+.34,z+.17],[tip,y+.14,z+.17]],coal,white,2);
-      for(let l=0;l<6;l++) {
-        const u=tip+side*(.33+l*.27);
-        d.line([u,y-.19,z+.18],[u+side*.11,y+.19,z+.18],l===0?col:l<6*k?white:metal,8);
-      }
+// The mouth is clipped by the painted drum. These sleeves continue forward
+// past that matte, with the last bearing clearing on the next downstroke.
+function refinery(c:Ctx,t:number,r:Rhythm) {
+  if(t>=48.35)return printTower(c,t,r);
+  const arrival=ramp(46.36,46.983,t),lean=ramp(47.03,47.87,t);
+  const travel=(t-46.983)*1.05+.47*Math.max(0,t-46.983)**2;
+  const orbit=-.52*lean+.12*r.turn;
+  const size=.24+.76*ramp(47.22,48.19,t);
+  pose(c,960,540,size);c.translate(-960,-540);printTower(c,t,r);c.restore();
+  // Reverse painter order: fill the annulus between consecutive races,
+  // leaving a clear sightline onto the moving rails at the far end.
+  for(let j=2;j>=0;j--){
+    const depth=1.36+.384*j-travel;
+    if(depth<=.068)continue;
+    const radius=204/depth;
+    if(radius>1510)continue;
+    const offset=(1-j*.22)*sin(PI*lean);
+    const x=960-63*offset,y=540+60*offset;
+    const spin=orbit+(j%2?-1:1)*((t-46.983)*.47+.22*j);
+    pose(c,x,y,radius/500,spin);
+    // Deep blue bore, copper seams, alternating ceramic lugs and lit keys.
+    const outside=j===0?Math.max(1600,630000/radius):Math.min(11500,500*depth/Math.max(.04,depth-.384)+105);
+    const w=outside-498;
+    ring(c,0,0,498+w*.5,j===1?'#1b3345':'#0e1e2c',w);
+    for(let k=0;k<24;k++){
+      c.rotate(tau/24);
+      ray(c,501,0,outside,0,k%3?dim:steel,5);
+      if(k%3===0)ray(c,516,13,outside,13*outside/516,j===1?cyan:orange,7);
     }
-    for(let n=0;n<10;n++) {
-      const u=mod(n*3.8+t*1.25+r.turn*1.49+i*.41,38)-38;
-      if(Math.abs(u-stop)>reach-.16&&Math.abs(u-stop)<reach+2.5)continue;
-      const [,a,b]=point(u), l=.29+.15*accent;
-      const face=(h:number):V[]=>[[u-l,a+h,b-.21],[u+l,a+h,b-.21],[u+l,a+h,b+.21],[u-l,a+h,b+.21]];
-      d.plate(face(-.13),coal,steel);
-      for(const side of [-1,1]) {
-        const edge=u+side*l;
-        d.plate([[edge,a-.13,b-.21],[edge,a-.13,b+.21],[edge,a+.13,b+.21],[edge,a+.13,b-.21]],dim,white);
-      }
-      d.plate([[u-l,a-.13,b+.21],[u+l,a-.13,b+.21],[u+l,a+.13,b+.21],[u-l,a+.13,b+.21]],col,white);
-      d.plate(face(.13),r.hat>.51?white:col,white);
+    ring(c,0,0,502,coal,85);ring(c,0,0,542,steel,6);ring(c,0,0,463,white,5);
+    for(let k=0;k<12;k++){
+      c.rotate(tau/12);
+      path(c,'M-106 -535H104L78 -483H-76Z',k%3===0?steel:dim);
+      dot(c,-65,-509,13,coal);dot(c,-65,-509,6,white);
+      for(let n=0;n<5;n++)ray(c,n*19-27,-523,n*19-37,-494,k%3?steel:orange,8);
+      ray(c,-105,-472,-30,-472,k%2?cyan:silk[(k/2+j)%6],8+arrival*5);
     }
+    c.restore();
   }
-}
-
-function stack(d:Draft,s:Sound,r:Rhythm,pitch:number,clamp:number) {
-  const t=s.t, spin=r.turn*.43+t*.48;
-  for(let i=0;i<16;i++) {
-    const a=tau*i/16,x=5*cos(a),z=5*sin(a);
-    d.line([x,-8,z],[x,8,z],dim);
-    d.draw(circle(5,-4.8,a,.29,10),steel,2);
-  }
-  for(const side of [-1,1]) {
-    const y=side*(2.5*pitch+.65);
-    for(let j=0;j<8;j++) {
-      const a=tau*j/8, x=2.9*cos(a), z=2.9*sin(a);
-      d.line([x,y,z],[x,side*13,z],coal,27);
-      d.line([x,y,z],[x,side*13,z],steel,9);
-      d.line([x,y,z],[x,y+side*(.4+3*clamp),z],orange,6);
-    }
-    d.draw(circle(4.3,y),white,3);d.draw(circle(4.45,y+side*.18),steel,2);
-    for(let i=0;i<64;i++) {
-      const a=tau*i/64+spin*.25;
-      const radius=i%4?4.52:4.89;
-      d.line([4.28*cos(a),y,4.28*sin(a)],[radius*cos(a),y,radius*sin(a)],i%4?white:orange,i%4?1.5:5);
-    }
-  }
-  for(let i=0;i<silk.length;i++) {
-    const y=(i-2.5)*pitch, angle=spin*(i%2?1:-1)+i, col=silk[i];
-    d.draw(circle(3.6,y-.12),white,2);d.draw(circle(3.6,y),col,9+5*r.banks[i%3]);
-    d.draw(circle(3.32,y),steel,2);d.draw(circle(.93,y),white,3);
-    for(let j=0;j<12;j++) {
-      const a=angle+tau*j/12;
-      d.plate([...circle(3.22,y,a,.39,6),...circle(2.45,y,a+.39,-.39,6)],j%3?coal:white,white,1.6);
-      if(j%3===0)d.line([cos(a),y,sin(a)],[2.58*cos(a),y,2.58*sin(a)],col,6);
-    }
-  }
-}
-
-function refinery(c:Ctx,s:Sound,r:Rhythm) {
-  const t=s.t, track=ramp(46.94,50.85,t), load=ramp(50.13,53.913,t);
-  const swing=ramp(52.92,56.48,t), press=ramp(56.21,57.569,t), seal=ramp(58.529,59.299,t);
-  const x=-21+8*track+9*load+4*swing;
-  const az=-1.21+.96*track+.22*load+1.14*swing-.93*press;
-  const dist=8.2+3.3*track+4.6*load-3*swing-4.7*press-1.45*seal;
-  const h=7.3-5.7*track+4.65*load+2.25*swing-8.49*press;
-  const z=3.6-2.8*load-.8*swing;
-  const d=new Draft(c,[x+dist*sin(az),h,z+dist*cos(az)],[x,0,z],-.24+.34*track-.1*load,49);
-  rect(c,0,0,1920,1080,coal);
-  for(let i=-28;i<=28;i++) {
-    d.line([i-6,-5,-28],[i-6,-5,28],dim,1.2);d.line([-41,-5,i],[24,-5,i],dim,1.2);
-  }
-  for(let i=-6;i>=-34;i-=4)bridge(d,i);
-  const pitch=(1.06-.51*press)*(1-.57*r.drive)*(1-.76*seal);
-  stack(d,s,r,pitch,press);
-  rails(d,s,r,pitch);
 }
 
 // The last pair of dies is also the matte: on contact the material inside
@@ -278,7 +217,7 @@ export function production(c:Ctx,t:number) {
   const s=sound(t),r=rhythm(t);
   if(t<40.53){hall(c,s,hallProgress(t),0);return;}
   if(t<47.771)return mill(c,s,r);
-  if(t<59.299)refinery(c,s,r);
+  if(t<59.299)refinery(c,t,r);
   else turbine(c,s);
   if(t>56.39 && t<60.065)dies(c,s,r);
 }

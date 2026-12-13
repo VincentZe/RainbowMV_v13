@@ -8,6 +8,7 @@ import { smooth, W, H } from './util';
 
 const dark = '#0c1722', steel = '#385063', alloy = '#96b3c1', ceramic = '#eee5c9';
 const amber = '#ff511c', cyan = '#84fffb', black = '#030912';
+export const pressFinish = { dark, steel, alloy, ceramic, amber, cyan, black };
 const half = Math.PI / 2;
 
 function proof(c: Ctx, rows: number) {
