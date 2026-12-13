@@ -71,7 +71,7 @@ export async function encodeMaster(page, { from, to, fps, out, audio }) {
       const ff = spawn('ffmpeg', ['-nostdin','-v','error','-fflags','+genpts','-r',String(fps),
         '-f','h264','-i',streamPath,'-ss',String(from),'-t',String(to-from),'-i',audio,
         '-map','0:v:0','-map','1:a:0','-c:v','copy','-c:a','aac','-b:a','256k',
-        '-metadata','title=Rainbow Factory - Last Weather Train','-movflags','+faststart',muxedPath],{stdio:'inherit'});
+        '-metadata','title=Rainbow Factory - Rush','-movflags','+faststart',muxedPath],{stdio:'inherit'});
       ff.once('error',reject);ff.once('close',code=>code===0?resolve():reject(new Error('FFmpeg exited with '+code)));
     });
     await rename(muxedPath,out);

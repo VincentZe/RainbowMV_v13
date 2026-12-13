@@ -1,7 +1,7 @@
 ﻿// Offline renderer: drives the app in headless Edge (?render=1) and pipes frames into ffmpeg.
 //   node scripts/render.mjs stills --t 1.5,10,23 [--out out/stills]
 //   node scripts/render.mjs sheet  --from 0 --to 44.7 --n 24 [--cols 6] [--out out/sheet.jpg]
-//   node scripts/render.mjs video  [--from 0] [--to 44.7] [--fps 30] [--crf 17] [--out out/rainbow_factory_last_weather_train_v13.mp4]
+//   node scripts/render.mjs master [--from 0] [--to 229.974] [--fps 30] [--out out/rainbow_factory_rush.mp4]
 import { encodeMaster } from './encode-avc.mjs';
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
@@ -10,6 +10,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
+const defaultVideo = 'out/rainbow_factory_rush.mp4';
 const argv = process.argv.slice(2);
 const mode = argv[0] ?? 'stills';
 const opt = (k, d) => { const i = argv.indexOf(`--${k}`); return i >= 0 ? argv[i + 1] : d; };
@@ -52,25 +53,25 @@ try {
       const g = c.getContext('2d'); g.fillStyle = '#111'; g.fillRect(0, 0, c.width, c.height);
       const src = document.getElementById('c');
       times.forEach((t, i) => {
-        window.__mv.frame(t);
+        window.__mv.draw(t);
         const x = (i % cols) * tw, y = Math.floor(i / cols) * (th + 28);
         g.drawImage(src, x, y, tw, th);
         g.fillStyle = '#ddd'; g.font = '16px Consolas'; g.fillText(t.toFixed(2) + 's', x + 8, y + th + 20);
       });
       return c.toDataURL('image/jpeg', 0.9);
     }, [times, cols]);
-    const out = path.resolve(ROOT, opt('out', 'out/weather_train_contact_sheet.jpg'));
+    const out = path.resolve(ROOT, opt('out', 'out/rush_contact_sheet.jpg'));
     mkdirSync(path.dirname(out), { recursive: true });
     writeFileSync(out, Buffer.from(data.slice(data.indexOf(',') + 1), 'base64'));
     console.log(out);
   } else if (mode === 'master') {
-    const out = path.resolve(ROOT, opt('out','out/rainbow_factory_last_weather_train_v13.mp4'));
+    const out = path.resolve(ROOT, opt('out', defaultVideo));
     mkdirSync(path.dirname(out), {recursive:true});
     await encodeMaster(page, { from:+opt('from',FROM), to:+opt('to',TO), fps:+opt('fps',30), out, audio:path.join(ROOT,'audio/rainbow.mp3') });
     console.log(out);
   } else if (mode === 'video') {
     const from = +opt('from', FROM), to = +opt('to', TO), fps = +opt('fps', 30), crf = opt('crf', '17');
-    const out = path.resolve(ROOT, opt('out', 'out/rainbow_factory_last_weather_train_v13.mp4'));
+    const out = path.resolve(ROOT, opt('out', defaultVideo));
     mkdirSync(path.dirname(out), { recursive: true });
     const n = Math.round((to - from) * fps);
     const ff = spawn('ffmpeg', [
@@ -81,7 +82,7 @@ try {
       '-c:v', 'libx264', '-preset', 'fast', '-threads', opt('threads', '4'), '-crf', crf, '-pix_fmt', 'yuv420p',
       // Both inputs already have a fixed length. Older FFmpeg builds can
       // stop the audio early with -shortest while x264 is buffering frames.
-      '-c:a', 'aac', '-b:a', '256k', '-movflags', '+faststart', out,
+      '-c:a', 'aac', '-b:a', '256k', '-metadata', 'title=Rainbow Factory - Rush', '-movflags', '+faststart', out,
     ], { stdio: ['pipe', 'inherit', 'inherit'] });
     const t0 = Date.now();
     for (let i = 0; i < n; i++) {

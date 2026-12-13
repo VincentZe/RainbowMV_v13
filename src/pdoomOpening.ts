@@ -124,11 +124,11 @@ function ruler(ctx: Ctx, x: number, y: number, w: number, color: string, p = 1, 
 function spectralBars(ctx: Ctx, x: number, y: number, w: number, h: number, phase: number, opacity = 1) {
   ctx.save();
   ctx.globalAlpha = opacity;
-  for (let i = 0; i < 7; i++) {
-    const yy = y + i * (h / 7);
+  for (let i = 0; i < RAINBOW.length; i++) {
+    const yy = y + i * (h / RAINBOW.length);
     const drift = Math.sin(phase * 2 + i * 0.8) * 16;
     ctx.fillStyle = RAINBOW[i];
-    ctx.fillRect(x + drift, yy, w * (0.55 + 0.35 * Math.sin(phase + i)), Math.max(5, h / 7 - 3));
+    ctx.fillRect(x + drift, yy, w * (0.55 + 0.35 * Math.sin(phase + i)), Math.max(5, h / RAINBOW.length - 3));
   }
   ctx.restore();
 }
@@ -172,8 +172,7 @@ function footer(ctx: Ctx, left: string, right: string, dark = false) {
 export function pdoomOpen(ctx: Ctx, t: number) {
   fill(ctx, INK);
   const p = smooth(invLerp(0, 0.8, t));
-  const fade = smooth(invLerp(2.65, 3.205, t));
-  ctx.save(); ctx.globalAlpha = p * (1 - fade * 0.8);
+  ctx.save(); ctx.globalAlpha = p;
   grid(ctx, 0, 0, 1, true);
   cropMarks(ctx, BONE, 0.55);
   line(ctx, BONE, 2, 0.6);
@@ -226,7 +225,6 @@ export function pdoomOpen(ctx: Ctx, t: number) {
   ctx.fillStyle = SIGNAL;
   ctx.fillText('SIGNAL', 690, 1020);
   ctx.restore();
-  if (fade > 0) { fill(ctx, `rgba(10,10,11,${fade})`); }
 }
 
 /** Bone paper plates: a fast, beat-cut montage of prism, rings and the signal trace. */

@@ -1,27 +1,58 @@
-# Rainbow Factory · Signal Bloom / pdoom opening study
+# Rainbow Factory · Rush
 
-这版 MV 先用 0:00-1:27.75 的试片验证 pdoom-video 式的视觉方向：骨白工程纸、黑色印刷线、橙色单点信号、严格的网格与节拍切镜。原始 Rainbow Factory 镜头仍保留在 `scenes2.ts` / `scenes3.ts` 中，作为后续扩展和对照参考。
+全片约 3 分 50 秒。星星拖着彩虹冲进片名，穿过 FACTORY 的齿轮 O，拨响六根弦，给立体书上色。六号色带脱轨后，013 号样张缺色被退印。星星再拨同一组弦，图案却只剩轮廓。第二遍副歌只留一根红弦，尾奏中六色依次回到波形，样张通过复检。
 
-画面为 1920 × 1080、30 fps，使用浏览器 Canvas 逐帧绘制，并用 FFmpeg 封装音频。
+画面为 1920 × 1080、30 fps，使用 Three.js / WebGL 2 渲染动态彩带、机械字和印刷机，Canvas 2D 绘制动态图形并合成，FFmpeg 封装音频。
 
 ## 视觉章节
 
 | 时间 | 视觉系统 | 场景代码 |
 | --- | --- | --- |
-| 0:00–0:27.79 | pdoom 风格的构造纸、光谱分离板、工厂控制蓝图与标题锁定。 | `open-pdoom` / `plate-pdoom` / `blueprint-pdoom` / `title-pdoom` |
-| 0:27.79–0:44.70 | 第一段人声的手册页、配方图与过载设备。 | `verse-pdoom` / `drop-pdoom` |
-| 0:44.70–1:27.75 | 排序线、光谱读数、夜班信号、哲学图表与检修门。 | `line-pdoom` … `door-pdoom` |
-| 1:27.75–2:41.54 | 两次副歌的巨大标题与径向光束，中间插入余像和液态彩带。 | `chorus-1` / `afterimage` / `liquid` / `chorus-2` |
-| 2:41.54–3:49.97 | 晨光洗掉噪点，颜色退成七条水平线，最终溶解成单一信号。 | `wash` / `dissolve` |
+| 0:00–0:15.29 | 白线划开黑幕，六色端点亮起。0.97 秒推近，持续加速。六根弦从彩虹分离，弹开成环，细丝向外甩出，约 3.2 秒穿出首环。8.19 秒滚转压弯，星尘按相对速度拖影。13.27 秒再次抽弦，约 14.3 秒穿过末环，俯冲到片名。 | `spectrum` … `star-chase` |
+| 0:15.29–0:17.79 | RAINBOW 炸开、六色残影回收，15.94 秒 FACTORY 机械字落位，穿过齿轮 O。 | `starburst` |
+| 0:17.79–0:27.79 | 齿轮里的弦松开，星星拨出糖果、山丘和城堡。21.637 秒拉紧，22.022 秒放弦，彩虹、微缩气象城和糖果分层起立。回到书页正面，第一声 Now 落在拱桥下。 | `unwind` … `pop-up` |
+| 0:27.79–0:35.82 | 糖果童话展开，歌词沿着彩虹入画。 | `tale` |
+| 0:35.82–0:59.30 | 扫描线把童话变成工程图。穿过歌词与龙门架，跟随六路色线卷入滚筒，穿过导管、阀组与冲压模。 | `device` … `die` |
+| 0:59.30–1:04.69 | 冲压模开启，拉远露出电路和双层涡轮，再穿过糖果螺旋回到云城。 | `sugar-rotor` |
+| 1:04.69–1:07.34 | 沿糖果螺旋钻进 Deeper 的 D，穿过六层彩纸，纸城从 Rainbow Philosophy 下方升起。 | `delve` |
+| 1:07.34–1:10.82 | 镜头绕过云上神庙的两侧柱廊，彩虹从八柱主殿流下台阶。69.60 秒唱到 Mythology，红弦拉动山墙上的星标，城体回摆，波动沿六色瀑布传到下方，挂饰滞后甩动。 | `myth` … `city` |
+| 1:10.82–1:27.75 | 回到正面，75.45 秒拉开云城布景，露出印片滚筒，沿吊索下潜至 13 号门。 | `city` … `stage-13` |
+| 1:27.75–1:52.35 | 反应罐走廊、随人声入场的路牌、字模与刻度转盘。 | `hall` … `through` |
+| 1:52.35–2:04.65 | 滚筒咬合、六路分色、紫带脱轨、六号压头停机。两次落印形成 013 号缺色样张，扫描后退印。 | `intake` … `inspection` |
+| 2:04.65–2:29.25 | 紫带不归轨，蓝带也飞脱。漩涡抽走绿色，滚动字阵只剩暖色和灰度。 | `colour-track` … `shift` |
+| 2:29.25–2:41.54 | 再次拨弦，轮廓不再填色。六列 COLOUR 让出立柱波阵，黄、橙、红依次消失，空样张显示 00/06。 | `dry-pluck` … `empty-proof` |
+| 2:41.54–3:06.44 | 灰阶副歌，最后一根红弦从字行之间穿过。 | `voice-1` … `voice-4` |
+| 3:06.44–3:49.97 | 红弦回到叠环，按红至紫逐色回填，展开成波形。重印 013 号样张，复检后收回白线与片名。 | `rosette` … `sign-off` |
 
 ## 预览与导出
 
-在本目录执行 `npm run dev`，打开终端显示的网址。空格播放或暂停，左右键跳动时间，方括号切换镜头；网址可追加 `?t=10` 定位到试片中的光谱分离段。
+首次执行 `npm ci` 安装依赖，再执行 `npm run dev`，用支持 WebGL 2 的浏览器打开终端显示的网址。空格播放或暂停，左右键跳动时间，方括号切换镜头，H 隐藏控制栏。网址可追加 `?t=2.97` 查看彩虹圈、`?t=8.19` 查看转弯、`?t=16.65` 查看片名、`?t=35.82` 查看工程图转场、`?t=59.3` 查看涡轮、`?t=155.1` 查看立柱波阵入场、`?t=204.3` 查看复检。片名上排使用本机 Cooper Black 字体，缺失时会回退到替代字体。
+
+离线导出需要本机 Edge、FFmpeg、`audio/rainbow.mp3` 和 `data/` 下的音频分析与歌词文件。`master` 使用 WebCodecs 编码 H.264；不支持时可把 `master` 改为 `video`，由 FFmpeg 编码。`--seg 1` 至 `--seg 4` 可按章节导出。
 
 ```powershell
-node scripts/render.mjs stills --t 1.2,4.0,8.6,15.8,22.2,25.6 --out out/pdoom_opening_stills
-node scripts/render.mjs sheet --from 0 --to 27.7875 --n 24 --out out/pdoom_opening_sheet.jpg
-node scripts/render.mjs video --from 0 --to 27.7875 --fps 30 --out out/rainbow_factory_pdoom_opening.mp4
+node scripts/render.mjs master --from 0 --to 17 --fps 30 --out out/sprint_0-17.mp4
+node scripts/render.mjs master --from 15 --to 30 --fps 30 --out out/strings_15-30.mp4
+node scripts/render.mjs master --from 22 --to 28 --fps 30 --out out/doric_book_22-28.mp4
+node scripts/render.mjs master --from 62 --to 77 --fps 30 --out out/doric_cloudsdale_62-77.mp4
+node scripts/render.mjs master --from 111 --to 126 --fps 30 --out out/derail_111-126.mp4
+node scripts/render.mjs master --from 148 --to 168 --fps 30 --out out/dropout_148-168.mp4
+node scripts/render.mjs stills --t 0.95,2.97,8.19,10.84,16.65,45.3,61.67,156.6 --out out/stills
+node scripts/render.mjs sheet --from 0 --to 229.974 --n 36 --cols 4 --out out/rush_contact_sheet.jpg
+node scripts/render.mjs master --fps 30 --out out/rainbow_factory_rush.mp4
+node scripts/check-sync.mjs out/rainbow_factory_starflight.mp4 out/rainbow_factory_rush.mp4
 ```
 
-核心文件：[时间轴](src/film.ts) · [Signal Bloom 主渲染器](src/signal-bloom.ts) · [歌词动效](src/lyrics.ts) · [原曲](audio/rainbow.mp3)
+节奏版沿用原曲。`src/rhythm.ts` 从 `data/audio.json` 读取底鼓、军鼓、踩镲起音，将每次击打转换为短促形变和累积位移。段落转折按乐句编排，童话与副歌大字按 `data/lyrics.json` 落位。`check-sync.mjs` 比较强底鼓附近与相邻帧的画面变化，供定位松散段落，不是音画质量评分。
+
+首秒参考 `out/rainbow_factory_chase.mp4`，上一版 `out/rainbow_factory_starflight.mp4` 保留供对照。默认导出使用新片名，输出目录不纳入 Git。
+
+从 Sugar Works V4（`b9d2198`）选用彩虹圈、产线、涡轮和立柱波阵。片头的圈改为沿相机轨迹布置的三维弧线，原 16–20 秒的涡轮移到冲压之后。`data/motion.json` 提供响度和瞬态，`data/score.json` 提供音级强度和重音，驱动六路色线与设备。相关实现：[工程图转场](src/sugar/transfer.ts) · [生产线](src/sugar/production.ts) · [涡轮与立柱](src/sugar/plant.ts)。
+
+画幅固定 16:9，浏览器按单次采样预览。离线导出对追逐段使用五次帧内采样，端点星星单独合成。
+
+拨弦和回声共用 [弦线与波形](src/strings.ts)，[立体书](src/popUp.ts) 的每张纸片绕自己的折痕旋转。[气象城](src/cloudsdale.ts) 的七层剪纸共用于立体书、[绕城镜头](src/paperCity.ts) 和舞台布景。绕城时额外展开两面侧廊，提线末端跟随主殿屋脊星标的三维投影。[逐色丢失与回填](src/colourLoss.ts) 在镜头合成后按色相处理，`off` 和 `on` 以红、橙、黄、绿、蓝、紫为索引，最后一根红弦在这道处理之后绘制。
+
+片头：[空间轨迹、惯性细线与彩虹着色](src/starFlight.ts) · [抽弦成环](src/flightCoils.ts) · [分层星尘与相对速度拖影](src/starfield.ts) · [片名字效与转场](src/overture.ts) · [FACTORY 机械模型](src/machineType.ts)
+
+核心文件：[时间轴](src/scenes.ts) · [合成](src/frame.ts) · [运镜与转场](src/motion.ts) · [印刷机](src/pressLine.ts) · [样张与质检](src/registration.ts) · [图形与分色](src/spectrum.ts) · [童话](src/storybook.ts) · [舞台](src/understage.ts) · [工厂](src/scenes3.ts) · [色轨](src/escape.ts) · [动态排版](src/kinetic.ts) · [尾声](src/coda.ts)

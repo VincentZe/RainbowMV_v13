@@ -42,17 +42,47 @@ function spark(ctx: Ctx, x: number, y: number, r = 5, intensity = 1) {
   ctx.fillStyle = '#fff1de'; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.restore();
 }
 function activeLine(t: number) {
-  for (const l of LINES) { const next = LINES[l.i + 1]; const out = Math.min(l.end + 0.38, next ? next.start - 0.02 : l.end + 0.38); if (t >= l.start - 0.14 && t <= out) return l; }
+  for (const l of LINES) {
+    const next = LINES[l.i + 1];
+    // A short final word can overlap the next line. Give it a few readable frames.
+    const last = l.words.at(-1);
+    const hold = last && next ? Math.min(last.start + 0.2, next.start + 0.16) : l.end;
+    const out = Math.min(l.end + 0.38, next ? Math.max(hold, next.start - 0.02) : l.end + 0.38);
+    if (t >= l.start - 0.14 && t <= out) return l;
+  }
   return null;
 }
 function wordBoxes(ctx: Ctx, t: number, dark: boolean) {
   const l = activeLine(t); if (!l) return;
-  const c = dark ? BONE : INK; const y = dark ? 1004 : 906; const size = dark ? 56 : 72;
-  display(ctx, size, c, 820); const gap = size * 0.22; const widths = l.words.map((w) => ctx.measureText(w.w.toUpperCase()).width); const total = widths.reduce((a, b) => a + b, 0) + gap * (widths.length - 1); let x = (W - total) / 2;
+  const c = dark ? BONE : INK;
+  const y = 1001;
+  const size = dark ? 60 : 62;
+  display(ctx, size, c, 820);
+  const gap = size * 0.27;
+  const widths = l.words.map((w) => ctx.measureText(w.w.toUpperCase()).width);
+  const total = widths.reduce((a, b) => a + b, 0) + gap * (widths.length - 1);
+  const fit = Math.min(1, (W - 240) / total);
+  ctx.translate(W / 2, 0); ctx.scale(fit, 1);
+  let x = -total / 2;
+  if (dark) {
+    // Keep type readable over the hall lights, moving press and kaleidoscope.
+    const shade = ctx.createLinearGradient(0, 874, 0, 1040);
+    shade.addColorStop(0, 'rgba(10,10,11,0)');
+    shade.addColorStop(0.6, 'rgba(10,10,11,0.88)');
+    ctx.fillStyle = shade; ctx.fillRect(-W / (2 * fit), 874, W / fit, H - 874);
+  }
   for (let i = 0; i < l.words.length; i++) {
-    const w = l.words[i]; const appear = smooth(invLerp(w.start - 0.08, w.start + 0.12, t)); if (appear <= 0) { x += widths[i] + gap; continue; }
-    const active = t >= w.start && t < w.end + 0.08; const past = t >= w.end;
-    ctx.save(); ctx.globalAlpha = appear; ctx.translate(x + widths[i] / 2, y + (active ? -7 : 0)); ctx.scale(1 + (active ? 0.05 : 0), 1 + (active ? 0.04 : 0)); ctx.textAlign = 'center'; ctx.fillStyle = active ? SIGNAL : (past ? c : dark ? ASH : GRAPHITE); ctx.fillText(w.w.toUpperCase(), 0, 0);
+    const w = l.words[i];
+    const appear = smooth(invLerp(w.start - 0.08, w.start + Math.min(0.12, (w.end - w.start) / 2), t));
+    if (appear <= 0) { x += widths[i] + gap; continue; }
+    const active = t >= w.start && t < Math.min(w.end + 0.08, l.words[i + 1]?.start ?? Infinity);
+    const past = t >= w.end;
+    ctx.save(); ctx.globalAlpha = appear; ctx.translate(x + widths[i] / 2, y + (active ? -7 : 0)); ctx.scale(1 + (active ? 0.05 : 0), 1 + (active ? 0.04 : 0)); ctx.textAlign = 'center';
+    ctx.fillStyle = active ? (dark ? SIGNAL : '#ce2760') : (past ? c : dark ? ASH : GRAPHITE);
+    if (!dark) {
+      ctx.strokeStyle = '#fffbeb'; ctx.lineWidth = 8; ctx.lineJoin = 'round'; ctx.strokeText(w.w.toUpperCase(), 0, 0);
+    }
+    ctx.fillText(w.w.toUpperCase(), 0, 0);
     if (active) { const p = clamp((t - w.start) / Math.max(0.04, w.end - w.start)); line(ctx, SIGNAL, 5, 1); ctx.beginPath(); ctx.moveTo(-widths[i] / 2, 18); ctx.lineTo(-widths[i] / 2 + widths[i] * p, 18); ctx.stroke(); spark(ctx, 0, 31, 3.2, 1.1); }
     ctx.restore(); x += widths[i] + gap;
   }
@@ -99,4 +129,6 @@ export function pdoomDrop(ctx: Ctx, t: number) {
   display(ctx, 170, BONE, 900); ctx.fillText('PEGASUS', 150, 820); display(ctx, 170, SIGNAL, 900); ctx.fillText('DEVICE', 1010, 820); mono(ctx, 21, ASH); ctx.fillText('the system has reached the part where it explains itself', 154, 900); ctx.restore(); if (k > 0.65) fill(ctx, `rgba(255,255,255,${(k - 0.65) * 0.15})`);
 }
 
-export function drawPdoomLyrics(ctx: Ctx, t: number) { if (t < 27.05) return; wordBoxes(ctx, t, t >= 38.55); }
+export function drawPdoomLyrics(ctx: Ctx, t: number, dark: boolean) {
+  if (t >= 27.05) wordBoxes(ctx, t, dark);
+}

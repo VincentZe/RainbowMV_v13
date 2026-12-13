@@ -2,7 +2,9 @@
 <html lang="zh">
 <head>
   <meta charset="utf-8" />
-  <title>Rainbow Factory · MV v13 (pdoom opening study)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Rainbow Factory · Rush</title>
+  <link rel="icon" href="data:," />
   <style>
     html, body { margin: 0; height: 100%; background: #000; color: #ccc; font: 13px Consolas, monospace; overflow: hidden; }
     #stage { position: absolute; inset: 0 0 56px 0; display: flex; align-items: center; justify-content: center; }
@@ -11,7 +13,15 @@
     #bar { flex: 1; height: 8px; background: #333; position: relative; cursor: pointer; border-radius: 4px; }
     #fill { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg,#ff4f7b,#ff9a3d,#ffd84a,#5fe08a,#3fb8ff,#8a6bff); border-radius: 4px; }
     .cut { position: absolute; top: -4px; width: 2px; height: 16px; background: #fff8; }
-    button { background: #222; color: #eee; border: 1px solid #444; padding: 6px 12px; cursor: pointer; }
+    button { flex: none; white-space: nowrap; background: #222; color: #eee; border: 1px solid #444; padding: 6px 12px; cursor: pointer; }
+    #time { width: 6ch; text-align: right; }
+    #scene { width: 16ch; white-space: nowrap; }
+    @media (max-width: 540px) {
+      #ui { padding: 0 10px; gap: 8px; }
+      #scene { display: none; }
+      #bar { height: 14px; }
+      .cut { width: 1px; top: -2px; height: 18px; }
+    }
     body.render #ui { display: none; }
     body.render #stage { inset: 0; }
     body.hide #ui { display: none; }
@@ -25,7 +35,6 @@
     <span id="time">0.00</span>
     <div id="bar"><div id="fill"></div></div>
     <span id="scene">-</span>
-    <span style="opacity:.6">空格 播放/暂停 · ←/→ ±1s · [ ] 切镜 · H 隐藏</span>
   </div>
   <audio id="audio" src="/audio/rainbow.mp3" preload="auto"></audio>
   <script type="module" src="/src/main.ts"></script>

@@ -11,16 +11,53 @@ export interface AudioData {
   onsets: Record<'kick' | 'snare' | 'hat' | 'vocal', [number, number][]>;
 }
 
+export interface MotionData { duration: number; fps: number; rms: number[]; hits: { t: number; v: number }[] }
+
 export let A: AudioData;
 export let LINES: Line[];
+export let M: MotionData;
+export let score: {fps:number; levels:number[][]; accents:[number,number][]};
 
 export async function loadData() {
-  const [a, l] = await Promise.all([
+  const [a, l, m, music] = await Promise.all([
     fetch('/data/audio.json').then((r) => r.json()),
     fetch('/data/lyrics.json').then((r) => r.json()),
+    fetch('/data/motion.json').then((r) => r.json()),
+    fetch('/data/score.json').then((r) => r.json()),
   ]);
-  A = a;
-  LINES = l.lines;
+  A = a; LINES = l.lines; M = m; score = music;
+}
+
+export function chord(t:number) {
+  const frame=Math.round(t*score.fps);
+  const tones=Array<number>(12).fill(0);
+  for(let offset=-6;offset<=2;offset++){
+    score.levels[frame+offset]?.forEach((level,i)=>tones[i]+=level/(9*255));
+  }
+  return tones;
+}
+
+export function pluck(t:number,lane:number) {
+  let kick=0;
+  score.accents.forEach(([at,strength],i)=>{
+    const dt=t-at;
+    if(dt<0||dt>.64||i%6!==lane)return;
+    kick+=Math.cos(dt*31)*Math.exp(-dt*5.8)*strength/100;
+  });
+  return kick;
+}
+
+export function liveEnergy(t: number) {
+  if (!M || t < 0 || t >= M.duration) return 0;
+  const x = Math.min(t * M.fps, M.rms.length - 1), i = Math.floor(x), f = x - i;
+  return M.rms[i] * (1 - f) + (M.rms[i + 1] ?? M.rms[i]) * f;
+}
+
+export function liveHit(t: number, window = 0.075) {
+  if (!M) return 0;
+  let best = 0;
+  for (const h of M.hits) { const d = Math.abs(t - h.t); if (d < window) best = Math.max(best, h.v * (1 - d / window)); }
+  return best;
 }
 
 /** Downbeat (bar line) n. */

@@ -6,11 +6,15 @@ import {
   Ctx, FONT_DISPLAY, FONT_MONO, font, fillBg, vGradient, rainbowStripes, cloud, gear, wing,
   splitText, label, typed, sparkle, hazard, glowLine, shake,
 } from './draw';
-import { SCENES2 } from './scenes2';
 import { SCENES3 } from './scenes3';
-import { pdoomBlueprint, pdoomOpen, pdoomPlate, pdoomTitle } from './pdoomOpening';
+import { production } from './sugar/production';
+import { transfer } from './sugar/transfer';
+import { overture, throughBearing } from './overture';
+import { impact } from './starFlight';
+import { tale } from './storybook';
 import { SCENES2_PDOOM } from './pdoomSegment2';
-import { pdoomDrop, pdoomVerse } from './pdoomVerse';
+import { firstPick, musicBox } from './strings';
+import { bookStart } from './elasticRainbow';
 
 export interface Scene { id: string; start: number; end: number; draw: (ctx: Ctx, t: number) => void }
 
@@ -18,12 +22,13 @@ export interface Scene { id: string; start: number; end: number; draw: (ctx: Ctx
 export const T = {
   open: 0,
   sky: 3.205,      // first kick
-  blueprint: 15.29, // intro hit (kick 0.957)
+  blueprint: impact, // starburst
   title: 21.638,   // bar 14 double hit
   verse: 27.787,   // verse1 section start
   v2: 30.093,      // beat 78, line 1
   v3: 33.14,       // kick, line 2
   v4: 36.23,       // kick, line 3
+  device: 35.82,
   drop: 38.55,     // drop1, on "pegasus"
   seg1: 44.70,     // bar 29 — end of segment 1
   seg2: 87.7475,   // chorus1 start — end of segment 2
@@ -798,12 +803,17 @@ function sDrop(ctx: Ctx, t: number) {
 }
 
 export const SCENES: Scene[] = [
-  { id: 'open-pdoom', start: T.open, end: T.sky, draw: pdoomOpen },
-  { id: 'plate-pdoom', start: T.sky, end: T.blueprint, draw: pdoomPlate },
-  { id: 'blueprint-pdoom', start: T.blueprint, end: T.title, draw: pdoomBlueprint },
-  { id: 'title-pdoom', start: T.title, end: T.verse, draw: pdoomTitle },
-  { id: 'verse-pdoom', start: T.verse, end: T.drop, draw: pdoomVerse },
-  { id: 'drop-pdoom', start: T.drop, end: T.seg1, draw: pdoomDrop },
+  { id: 'spectrum', start: T.open, end: T.sky, draw: overture },
+  { id: 'star-chase', start: T.sky, end: T.blueprint, draw: overture },
+  { id: 'starburst', start: T.blueprint, end: throughBearing, draw: overture },
+  { id: 'unwind', start: throughBearing, end: firstPick, draw: musicBox },
+  { id: 'pluck', start: firstPick, end: 21.637, draw: musicBox },
+  { id: 'release', start: 21.637, end: bookStart, draw: musicBox },
+  { id: 'pop-up', start: bookStart, end: T.verse, draw: musicBox },
+  { id: 'tale', start: T.verse, end: T.device, draw: tale },
+  { id: 'device', start: T.device, end: 39.514, draw: transfer },
+  { id: 'gantry', start: 39.514, end: 41.623, draw: production },
+  { id: 'stamping', start: 41.623, end: T.seg1, draw: production },
   ...SCENES2_PDOOM,
   ...SCENES3,
 ];
@@ -826,4 +836,3 @@ export { drawFactory, paper, vial, BP, INK, PAPER, sOpen, sSky, sBlueprint, sTit
 
 // keep a couple of imports referenced for future scenes
 void noise1; void lerp;
-void SCENES2;

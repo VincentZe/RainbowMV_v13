@@ -1,7 +1,11 @@
-// Frame composition: scene + lyrics + post (vignette, grain). Shared by preview and export.
-import { W, H, hash2 } from './util';
+// Sung type is part of the sets. Both playback and export use this compositor.
+import { W, H, hash2, smooth } from './util';
+import { bookStart, snap } from './elasticRainbow';
 import { sceneAt } from './scenes';
-import { drawPdoomLyrics } from './pdoomVerse';
+import { cloudCity, tale } from './storybook';
+import { paperCity } from './paperCity';
+import { drawEdit } from './motion';
+import { gradePrint } from './colourLoss';
 import type { Ctx } from './draw';
 
 let grainTiles: HTMLCanvasElement[] = [];
@@ -36,17 +40,21 @@ export function renderFrame(ctx: Ctx, t: number) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   const scene = sceneAt(t);
-  ctx.save(); scene.draw(ctx, t); ctx.restore();
-  ctx.save(); drawPdoomLyrics(ctx, t); ctx.restore();
-
+  drawEdit(ctx, scene, t);
+  gradePrint(ctx,t);
+  const paper = scene.draw === tale || scene.draw === cloudCity || scene.draw === paperCity || scene.id === 'pop-up';
   // post
+  let vignetteAlpha=paper ? .13 : .24;
+  if(scene.id==='release')vignetteAlpha=.24-.11*smooth((t-snap)/(bookStart-snap));
+  if(scene.id==='device')vignetteAlpha=.13+.11*smooth((t-36.07)/.34);
+  ctx.globalAlpha=vignetteAlpha;
   ctx.drawImage(vignette, 0, 0);
   const f = Math.floor(t * 24);
   const tile = grainTiles[f % grainTiles.length];
   const pat = ctx.createPattern(tile, 'repeat')!;
   pat.setTransform(new DOMMatrix().translate(Math.floor(hash2(f, 1) * 256), Math.floor(hash2(f, 2) * 256)));
   ctx.globalCompositeOperation = 'overlay';
-  ctx.globalAlpha = 0.07;
+  ctx.globalAlpha = 0.055;
   ctx.fillStyle = pat; ctx.fillRect(0, 0, W, H);
   ctx.restore();
   return scene.id;
