@@ -1,11 +1,11 @@
 import * as T from 'three';
-import { pluck } from '../data';
 import type { Ctx } from '../draw';
 import { pressFinish } from '../pressLine';
 import { type } from '../spectrum';
 import { flightRenderer } from '../starFlight';
 import { H, W } from '../util';
 import { cos, mod, PI, ramp, silk, sin, tau } from './design';
+import { filaments, followArc, powerGrid, type Rails } from './discharge';
 import type { Rhythm } from './percussion';
 
 const { dark, steel, alloy, ceramic, amber, cyan, black }=pressFinish;
@@ -25,7 +25,7 @@ function parts(world:T.Scene,moving=false) {
     if(moving)mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
     return mesh;
   }
-  const blocks=batch(cube,coating,3200), lamps=batch(cube,light,1700);
+  const blocks=batch(cube,coating,3200), lamps=batch(cube,light,moving?2400:1700);
   const drums=batch(tube,coating,650), bands=batch(tube,light,220);
   function put(mesh:T.InstancedMesh,x:number,y:number,z:number,w:number,h:number,d:number,col:string,ry=0,rx=0,rz=0){
     part.position.set(x,y,z);part.scale.set(w,h,d);part.rotation.set(rx,ry,rz,'YXZ');part.updateMatrix();
@@ -65,6 +65,7 @@ function foundry(world:T.Scene) {
     }
   }
   box(0,-19,0,118,1,71,black);
+  box(0,19,0,118,1,71,black);
   for(const end of [false,true]) {
     const count=end?6:11;
     const beam=(x:number,y:number,z:number,w:number,h:number,d:number,col:string,angle=0,lit=false)=>{
@@ -80,6 +81,12 @@ function foundry(world:T.Scene) {
         box(px+.73*sin(a),0,pz+.73*cos(a),.14,25,.093,f%4?steel:enamel,a);
       }
       for(const side of [-1,1]){
+        // Terminate the upper and lower colonnades on continuous service decks.
+        shaft(px,side*12.52,pz,.93,.41,steel);
+        shaft(px,side*12.39,pz,.95,.067,brass);
+        beam(x,side*13.09,z-2.39,5.43,.85,7.18,iron);
+        beam(x,side*13.39,z+1.22,5.43,.12,.12,enamel);
+        beam(x,side*15.88,z-3.14,1.22,4.84,1.29,iron);
         shaft(px,side*4.46,pz,.86,.44,black);
         shaft(px,side*4.53,pz,.87,.09,cyan,0,0,true);
         shaft(px,side*4.96,pz,.98,.49,alloy);
@@ -193,14 +200,20 @@ function tower({shaft,radial}:Parts,t:number,r:Rhythm,pitch:number,edge:number){
       const a=active?turn+i*.28:turn*(Math.abs(tier)===1?-.63:.45)+tier*.68+.096*i;
       const rim=active?3.58:3.43;
       shaft(0,y,0,rim-.04,.83*step,active?iron:dark);
+      const arrival=55.436+(Math.abs(tier)-1)*.24+(dir>0?i:5-i)*.04;
+      const wave=ramp(arrival,arrival+.115,t)*(1-ramp(56.32,57.23,t));
       shaft(0,y,0,rim,.49*step,active?col:steel,0,0,active);
       shaft(0,y+.355*step,0,rim+.038,.085*step,active?ceramic:enamel);
-      if(!active)shaft(0,y,0,rim+.024,.115,hit>.43?col:alloy,0,0,hit>.43);
+      if(!active){
+        const lit=wave>0||((t<48.35||t>57.23)&&hit>.43);
+        shaft(0,y,0,rim+.024,.115+.39*wave,lit?col:alloy,0,0,lit);
+        if(wave>0)shaft(0,y+dir*.19*wave,0,rim+.035,.073*wave,ceramic,0,0,true);
+      }
       for(let j=0;j<24;j++){
         const th=a+j*tau/24;
         if(j%3===0){
           radial(th,rim+.04,y,.42,.68*step,.096,black);
-          radial(th,rim+.105,y,.22,.48*step,.045,active?col:j%6?enamel:amber);
+          radial(th,rim+.105,y,.22,.48*step,.045,active||wave>.15?col:j%6?enamel:amber,wave>.15);
         }else radial(th,rim+.041,y+.11*step,.057,.24*step,.067,active?ceramic:alloy,active);
       }
       if(active)for(let n=0;n<5;n++){
@@ -214,30 +227,33 @@ function tower({shaft,radial}:Parts,t:number,r:Rhythm,pitch:number,edge:number){
 // The tape and each travelling ink block sample the same path. Once they
 // reach the nip, carry them around the cylinder instead of popping them off.
 function travel(t:number,r:Rhythm){return (t-41)*2.52+1.49*r.turn;}
-function feedRails({box,shaft,radial}:Parts,t:number,r:Rhythm,pitch:number){
+function feedRails({box,shaft,radial}:Parts,t:number,r:Rhythm,pitch:number,rails:Rails){
   const distance=travel(t,r);
-  for(const [i,col] of silk.entries()){
-    const j=i-2.5, hit=r.banks[i%3], accent=Math.abs(pluck(t,i));
-    const lane=(x:number)=>{
-      const q=ramp(-22,-7,x), rise=ramp(-16,-3,x);
-      return {y:j*pitch*q+(1-rise)*(.53*hit+.34*accent),z:3.6+j*1.06*(1-q)};
-    };
+  for(const {i,ink:col,accent,hit,stop,gap,closed,sample:lane,at,packet,loose} of rails){
+    const j=i-2.5;
     let from=lane(-40);
-    for(let k=1;k<=80;k++){
-      const x=-40+k*.5,to=lane(x),dy=to.y-from.y,dz=to.z-from.z;
-      const len=Math.hypot(.5,dy,dz), yaw=-Math.atan2(dz,.5), bank=Math.asin(dy/len);
+    const segments=i===5?256:136,step=40/segments;
+    for(let k=1;k<=segments;k++){
+      const x=-40+k*step,to=lane(x),dy=to.y-from.y,dz=to.z-from.z;
+      const len=Math.hypot(step,dy,dz), yaw=-Math.atan2(dz,step), bank=Math.asin(dy/len);
       const y=from.y+dy*.5,z=from.z+dz*.5;
-      box(x-.25,y,z,len+.015,.16,.34,dark,yaw,0,bank);
-      box(x-.25,y+.035,z+.035,len+.018,.116+.044*accent,.31,col,yaw,0,bank,true);
+      const surge=t>at&&x<packet&&x>packet-2.4?ramp(2.4,.25,packet-x):0;
+      const width=.16+.12*loose+.132*surge;
+      box(x-step/2,y,z,len+.015,width,.34,loose>0?'#6527d6':dark,yaw,0,bank,loose>0);
+      box(x-step/2,y+.035,z+.035,len+.022,width-.044+.044*accent,.31,surge>.88?ceramic:col,yaw,0,bank,true);
+      if(loose>0||surge>0)box(x-step/2,y+.062,z+.2,len+.03,.036,.034,surge>0?ceramic:'#e9bcff',yaw,0,bank,true);
       from=to;
     }
-    const stop=-12.5+j*.81, spread=.35+.95*hit+.57*accent;
     for(const side of [-1,1]){
-      const x=stop+side*(.69+spread), {y,z}=lane(x);
-      box(x,y,z,1.36,.54,.57,iron);
-      box(x,y,z+.29,1.29,.425,.05,black);
-      for(let k=0;k<5;k++)box(x-.42+.21*k,y,z+.33,.105,.274,.066,k===0?col:k<5*hit?ceramic:steel,0,0,-.34,true);
-      box(x-.65*side,y,z,.1,.55,.63,col,0,0,0,true);
+      const x=stop+side*(.69+gap), {y,z}=lane(x,true);
+      box(x,y,z,1.36,.58,.57,iron);
+      box(x,y,z+.29,1.29,.433,.05,black);
+      for(let k=0;k<5;k++)box(x-.42+.21*k,y,z+.33,.105,.274,.066,k<=4*closed?col:k<5*hit?ceramic:steel,0,0,-.34,true);
+      box(x-.65*side,y,z,.1,.62,.65,col,0,0,0,true);
+      for(const d of [-1,1]){
+        box(x,y+.266*d,z+.285,1.34,.054,.11,alloy);
+        box(x-.5*side,y+.31*d,z,.22,.095,.62,closed>.9?col:amber,0,0,0,true);
+      }
       shaft(x+.52*side,y,z,.16,.76,steel,half);shaft(x+.52*side,y,z+.4,.09,.045,cyan,half,0,true);
     }
     for(let n=0;n<12;n++){
@@ -247,10 +263,11 @@ function feedRails({box,shaft,radial}:Parts,t:number,r:Rhythm,pitch:number){
         radial(u/3.73,3.88,j*pitch,.34,.082*pitch,.04,ceramic,true);
       }else{
         const {y,z}=lane(u), next=lane(u+.1), yaw=-Math.atan2(next.z-z,.1);
-        const bank=Math.atan2(next.y-y,.1);
-        box(u,y,z,.68,.31,.48,col,yaw,0,bank,true);
-        box(u,y+.16,z,.56,.026,.37,ceramic,yaw,0,bank);
-        box(u,y,z+.245,.44,.064,.025,ceramic,yaw,0,bank,true);
+        const bank=Math.atan2(next.y-y,Math.hypot(.1,next.z-z));
+        const w=1-.71*loose;
+        box(u,y,z,.68*w,.31*w,.48*w,col,yaw,0,bank,true);
+        box(u,y+.16*w,z,.56*w,.026,.37*w,ceramic,yaw,0,bank);
+        box(u,y,z+.245*w,.44*w,.064,.025,ceramic,yaw,0,bank,true);
       }
     }
   }
@@ -258,13 +275,14 @@ function feedRails({box,shaft,radial}:Parts,t:number,r:Rhythm,pitch:number){
 
 function buildTower(){
   const gl=flightRenderer(),world=new T.Scene(),cam=new T.PerspectiveCamera(49,W/H,.09,104);
-  world.background=new T.Color('#0b1521');world.fog=new T.FogExp2('#112335',.033);
-  world.add(new T.HemisphereLight('#fffbe6','#606391',1.44));
+  const fog=new T.FogExp2('#112335',.033);
+  world.background=new T.Color('#0b1521');world.fog=fog;
+  const sky=new T.HemisphereLight('#fffbe6','#606391',1.44);world.add(sky);
   const key=new T.DirectionalLight('#ffded1',2.08);key.position.set(-7,14,9);
   const rim=new T.DirectionalLight('#66ddff',1.46);rim.position.set(6,3,-7);
   world.add(key,rim);
   foundry(world);
-  const moving=parts(world,true),heads=pressHeads(world);
+  const moving=parts(world,true),heads=pressHeads(world),charge=powerGrid(world);
   return (c:Ctx,t:number,r:Rhythm)=>{
     const track=ramp(46.94,51.234,t),load=ramp(49.78,53.913,t),swing=ramp(52.92,56.48,t);
     const press=ramp(56.21,57.569,t),seal=ramp(58.529,59.299,t);
@@ -274,11 +292,18 @@ function buildTower(){
     const h=7.3-8.42*track+7.37*load+2.25*swing-8.49*press;
     cam.position.set(x+dist*sin(az),h,z+dist*cos(az));cam.lookAt(x,0,z);
     cam.rotateZ(-.24+.34*track-.1*load);
-    const pitch=(1.06-.51*press)*(1-.42*r.drive)*(1-.76*seal);
+    const busy=ramp(48.18,49.3,t)*(1-ramp(55.45,56.97,t));
+    const pitch=(1.06-.51*press)*(1-(.42-.37*busy)*r.drive)*(1-.76*seal);
     const edge=pitch*2.95+.37;
-    rim.intensity=1.33+r.hat*.58+r.backbeat*.75;
-    moving.begin();tower(moving,t,r,pitch,edge);heads(moving,edge,r.drive);feedRails(moving,t,r,pitch);moving.end();
-    gl.render(world,cam);c.drawImage(gl.domElement,0,0);
+    const rails=filaments(t,r,pitch);
+    followArc(cam,t,rails);
+    const drawArcs=charge(t,rails,r);
+    const dim=ramp(49.3,49.98,t)*(1-ramp(54.89,55.61,t));
+    sky.intensity=1.44-1.13*dim;key.intensity=2.08-1.67*dim;
+    rim.intensity=1.33+r.hat*.58+r.backbeat*.75-.8*dim;
+    fog.density=.033-.018*ramp(55.35,55.61,t)*(1-ramp(56.35,57.12,t));
+    moving.begin();tower(moving,t,r,pitch,edge);heads(moving,edge,r.drive);feedRails(moving,t,r,pitch,rails);moving.end();
+    gl.render(world,cam);c.drawImage(gl.domElement,0,0);drawArcs(c,cam);
   };
 }
 
