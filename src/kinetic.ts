@@ -1,5 +1,5 @@
 import { LINES } from './data';
-import { lattice } from './sugar/plant';
+import { reactor } from './reactor';
 import { dryPluck } from './strings';
 import { land, rhythm, strike } from './rhythm';
 import { Ctx, fillBg } from './draw';
@@ -171,24 +171,6 @@ export function chorus(c:Ctx,t:number) {
   }
 }
 
-export function compression(c:Ctx,t:number) {
-  const a=t-143.1, {kick:k,drive,hat}=rhythm(t), step=drive-strike('kick',143).travel;
-  const turn=land(t-144.643,0.29), fold=land(t-146.182,0.24), rush=ease.inCubic((t-148.471)/0.78);
-  fillBg(c,ink);
-  c.save();c.translate(960,540);c.rotate(-Math.PI/2*(1-turn)+0.12*fold+0.51*rush);
-  c.scale(1+1.75*rush,1+1.75*rush);
-  const word=fold<0.5?'DRAIN':'FADE';
-  for(let j=-6;j<=6;j++) {
-    const d=j*182+43*Math.sin(j*0.81+a*1.3+step*0.67);
-    const x=(j%2===0?1:-1)*((step*210+a*75)%1000);
-    const col=six[(j+6)%6];
-    for(let i=-2;i<=2;i++) type(c,word,1000*i+x,d,950,115+42*k,col,j%3?0:3+2*hat);
-  }
-  c.restore();
-  const r=(402+108*k)*fold*(1-rush);
-  if(r>0) {dot(c,960,540,r*0.95,ink);wheel(c,960,540,r,a*0.65+0.9*step);dot(c,960,540,r*0.31,paper);dot(c,960,540,r*(0.12+0.1*k),ink);}
-}
-
 export function dropout(c:Ctx,t:number) {
   const {drive,kick:k,snare,hat}=rhythm(t),b=drive-strike('kick',149.14).travel;
   const out=0.29*land(t-160.978,0.16)+0.26*land(t-161.172,0.11)+0.45*land(t-161.367,0.1);
@@ -220,7 +202,7 @@ export function dropout(c:Ctx,t:number) {
       }
       c.clip();
     }
-    lattice(c,t);c.restore();
+    reactor(c,t);c.restore();
   }
   // One letter per colour channel. Each column passes the frame on a different beat subdivision.
   if(t>151.8 && t<155.45) {

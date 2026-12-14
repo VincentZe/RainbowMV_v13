@@ -45,6 +45,7 @@ export function renderFrame(ctx: Ctx, t: number) {
   const paper = scene.draw === tale || scene.draw === cloudCity || scene.draw === paperCity || scene.id === 'pop-up';
   // post
   let vignetteAlpha=paper ? .13 : .24;
+  if(scene.id==='city'||scene.id==='decor')vignetteAlpha=.13+.11*smooth((t-72.01)/1.44);
   if(scene.id==='release')vignetteAlpha=.24-.11*smooth((t-snap)/(bookStart-snap));
   if(scene.id==='device')vignetteAlpha=.13+.11*smooth((t-36.07)/.34);
   ctx.globalAlpha=vignetteAlpha;

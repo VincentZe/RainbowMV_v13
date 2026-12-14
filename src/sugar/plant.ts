@@ -1,6 +1,6 @@
 import type { Ctx } from '../draw';
 import { hash2 } from '../util';
-import { dot, mod, path, pose, ramp, ray, ring, sin, silk, tau, PI, type Sound, sound } from './design';
+import { dot, path, pose, ramp, ray, ring, sin, silk, tau, type Sound } from './design';
 import { spiral } from './candy';
 import { pluck, chord } from '../data';
 import { ease, invLerp } from '../util';
@@ -106,23 +106,4 @@ export function turbine(c:Ctx,s:Sound) {
     c.save();c.beginPath();c.arc(x,540,1170*ramp(63.93,64.65,t),0,tau);c.clip();
     paperCity(c,t);c.restore();
   }
-}
-
-export function lattice(c:Ctx,t:number) {
-  const s=sound(t),p=invLerp(155.407,158.482,t),size=51;
-  bed(c,s);
-  const {kick,drive,hat}=rhythm(t),step=drive-strike('kick',155.02).travel;
-  pose(c,960,569,1+.47*sin(p*PI),.14*sin(p*tau));
-  c.transform(.91,.38,-.91,.38,0,0);
-  for(let i=-13;i<=13;i++) for(let j=-13;j<=13;j++) {
-    const d=Math.hypot(i,j),a=d*.88-t*4.1-step*.32;
-    const h=12+(1+sin(a))**2*(1.12+s.body+.27*kick)*size;
-    const hue=hat>.41&&sin(a)>.965?white:silk[mod(i+j,6)];
-    pose(c,i*size,j*size);
-    const b=size-6;
-    path(c,`M0 ${b} l${-h} ${-h} h${b} l${h} ${h}Z`,'#3e4c50');
-    path(c,`M${b} 0 l${-h} ${-h} v${b} l${h} ${h}Z`,'#1f2a30');
-    rect(c,-h,-h,b,b,hue);c.restore();
-  }
-  c.restore();
 }

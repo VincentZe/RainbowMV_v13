@@ -2,10 +2,10 @@ import * as T from 'three';
 import type { Ctx } from '../draw';
 import { pressFinish } from '../pressLine';
 import { type } from '../spectrum';
-import { flightRenderer } from '../starFlight';
+import { flightRenderer, offlineExposure } from '../starFlight';
 import { H, W } from '../util';
 import { cos, mod, PI, ramp, silk, sin, tau } from './design';
-import { filaments, followArc, powerGrid, type Rails } from './discharge';
+import { filaments, followArc, powerGrid, shutterSpan, type Rails } from './discharge';
 import type { Rhythm } from './percussion';
 
 const { dark, steel, alloy, ceramic, amber, cyan, black }=pressFinish;
@@ -275,6 +275,7 @@ function feedRails({box,shaft,radial}:Parts,t:number,r:Rhythm,pitch:number,rails
 
 function buildTower(){
   const gl=flightRenderer(),world=new T.Scene(),cam=new T.PerspectiveCamera(49,W/H,.09,104);
+  const shutterCam=cam.clone();
   const fog=new T.FogExp2('#112335',.033);
   world.background=new T.Color('#0b1521');world.fog=fog;
   const sky=new T.HemisphereLight('#fffbe6','#606391',1.44);world.add(sky);
@@ -303,7 +304,22 @@ function buildTower(){
     rim.intensity=1.33+r.hat*.58+r.backbeat*.75-.8*dim;
     fog.density=.033-.018*ramp(55.35,55.61,t)*(1-ramp(56.35,57.12,t));
     moving.begin();tower(moving,t,r,pitch,edge);heads(moving,edge,r.drive);feedRails(moving,t,r,pitch,rails);moving.end();
-    gl.render(world,cam);c.drawImage(gl.domElement,0,0);drawArcs(c,cam);
+    // Accumulate camera travel only. Keep the cable, jaws and arc endpoints
+    // at song time, and composite the bright cores once at the shutter centre.
+    const span=offlineExposure?shutterSpan(t):0;
+    if(span>.0003){
+      c.save();
+      let weight=0;
+      for(let k=4;k>=1;k--)for(const side of [-1,1]){
+        followArc(shutterCam,t+side*span*k/4,rails);
+        gl.render(world,shutterCam);
+        weight+=5-k;c.globalAlpha=(5-k)/weight;c.drawImage(gl.domElement,0,0);
+      }
+      c.globalAlpha=5/(weight+5);
+    }
+    gl.render(world,cam);c.drawImage(gl.domElement,0,0);
+    if(span>.0003)c.restore();
+    drawArcs(c,cam);
   };
 }
 

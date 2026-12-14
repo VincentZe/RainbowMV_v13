@@ -10,10 +10,9 @@ const dark = '#07111c', ice = '#7fedf8', amber = '#ffba61', alarm = '#ff4429';
 export function race(c: Ctx, t: number) {
   const a = t - 124.65, {kick:k,snare,drive,hat,bass}=rhythm(t);
   const bank = Math.sin(a*1.06), close = smooth((a-2.58)/0.95)-smooth((a-5.3)/1.26);
-  const turn = smooth((a-6.04)/1.51)-smooth((a-8.95)/1.12), sprint = smooth((a-10.21)/1.98);
+  const turn = smooth((a-1.52)/.8)-smooth((a-2.25)/.9), sprint = smooth((a-1.86)/1.53);
   const advance = a*1.64 + 0.77*(drive-strike('kick',124.51).travel) + 6*sprint;
-  const crossOver=land(t-128.308,1.67)-land(t-130.807,1.75);
-  const slip=land(t-133.882,1.24);
+  const crossOver=land(t-126.193,1.13)-land(t-127.732,1.26);
   const horizon = 244+129*turn-81*close+48*Math.cos(a*1.62);
   const vx = 960+263*bank-218*turn;
   const path = (d: number) => {
@@ -72,7 +71,7 @@ export function race(c: Ctx, t: number) {
     }
     c.fillStyle=dark; c.fillRect(-846,-998,1692,316);
     hazard(c,-840,-723,1680,37,0,accent,dark);
-    const sign=t>133.882?'04 / 06':i%2?'05 / 06':'MISSING';
+    const sign=i%2?'05 / 06':'MISSING';
     type(c,sign,0,-854,1000,183,accent);
     for(const side of [-1,1]) print(c,'13',side*714,-852,117,'#ffebc6',170,true);
     c.restore();
@@ -82,14 +81,14 @@ export function race(c: Ctx, t: number) {
     const d=i*5.56-advance;
     if(d>2.23) gantry(i,d);
   }
-  // A second empty splice propagates towards the lens. Neither tape re-seats.
+  // The violet splice stays empty all the way to the reload bridge.
   const pitch=61+18*bass+17*k;
   const curve=(z:number)=>Math.sin(a*2.1+z*0.55)*(88+67*turn);
   function rail(i:number,d:number) {
     const p=path(d), lane=(i-2.5)*pitch+curve(d);
-    const free=i===5?1:i===4?smooth((slip-.62*(1-d/13.6))/.38):0;
-    const wave=d*.79+a*2.44+(i===4?2.2:0);
-    const swing=(i===4?-1:1)*(318-667*crossOver+157*Math.sin(wave))*free;
+    const free=i===5?1:0;
+    const wave=d*.79+a*2.44;
+    const swing=(318-667*crossOver+157*Math.sin(wave))*free;
     const lift=free*(135+121*Math.cos(wave*0.89)+147*crossOver+76*k);
     return {x:p.x+p.s*(lane+swing),y:p.y-lift*p.s,w:(27+free*(25+12*Math.sin(wave)))*p.s};
   }
@@ -97,7 +96,6 @@ export function race(c: Ctx, t: number) {
     const d=j/5, x=2.5*pitch+curve(d);
     if((j+Math.floor(advance*5))%4<2) {
       band(d,d+0.2,x-22,x+22,'#a2b1ba');
-      if(slip>0)band(d,d+.2,x-pitch-22,x-pitch+22,'#a2b1ba');
     }
   }
   for(let i=0;i<6;i++) {

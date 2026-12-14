@@ -1,13 +1,12 @@
 import type { Ctx } from './draw';
 import { S } from './scenes2';
-import { drawHallInterior } from './scenes3';
-import { cloudCity } from './storybook';
+import { reactor } from './reactor';
 import { paperCity } from './paperCity';
 import { production } from './sugar/production';
 import { backstage } from './understage';
 import type { Scene } from './scenes';
 
-const underCity = (ctx: Ctx, t: number) => backstage(ctx,t,drawHallInterior);
+const underCity = (ctx: Ctx, t: number) => backstage(ctx,t,reactor);
 
 export const SCENES2_PDOOM: Scene[] = [
   { id: 'drum', start: S.line, end: 47.771, draw: production },
@@ -18,8 +17,8 @@ export const SCENES2_PDOOM: Scene[] = [
   { id: 'sugar-rotor', start: 59.299, end: S.delve, draw: production },
   { id: 'delve', start: S.delve, end: S.myth, draw: paperCity },
   { id: 'myth', start: S.myth, end: S.city, draw: paperCity },
-  { id: 'city', start: S.city, end: S.decor, draw: paperCity },
-  { id: 'decor', start: S.decor, end: 75.448, draw: cloudCity },
+  { id: 'city', start: S.city, end: S.decor, draw: underCity },
+  { id: 'decor', start: S.decor, end: 75.448, draw: underCity },
   { id: 'soundstage', start: 75.448, end: 78.5229, draw: underCity },
   { id: 'under-city', start: 78.5229, end: 81.5978, draw: underCity },
   { id: 'descent', start: 81.5978, end: S.door, draw: underCity },

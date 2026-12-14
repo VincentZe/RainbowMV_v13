@@ -168,34 +168,22 @@ export function tale(c: Ctx, t: number) {
 export function citySky(c: Ctx, t: number, reveal=1) {
   const {kick}=rhythm(t);
   const a = t - 64.686, beyond = smooth((t - 67.12) / 0.62);
-  const arrive = smooth((t - 69.56) / 0.8), turn = smooth((t - 72.62) / 0.67);
-  const travel = 130 * a + 935 * beyond + 1100 * arrive + 1750 * turn;
+  const arrive = smooth((t - 69.56) / 0.8);
+  const travel = 130 * a + 935 * beyond + 1100 * arrive;
   cityHorizon(c,t,travel,reveal);
-  const cx = 1370 + 1630 * (1 - beyond) - 410 * arrive - 861 * turn + 32 * Math.sin(t * 1.6);
-  const cy = 711 + 14 * Math.sin(t * 2.4) + 31*smooth((t-71.6)/.55)*(1-turn);
-  return {cx,cy,scale:.88+.083*arrive+.43*turn+.03*kick,turn,travel,a};
+  const cx = 1370 + 1630 * (1 - beyond) - 410 * arrive + 32 * Math.sin(t * 1.6);
+  const cy = 711 + 14 * Math.sin(t * 2.4) + 31*smooth((t-71.6)/.55);
+  return {cx,cy,scale:.88+.083*arrive+.03*kick,travel,a};
 }
 
 export function cloudCity(c: Ctx, t: number) {
-  const {cx,cy,scale,turn,travel,a}=citySky(c,t);
+  const {cx,cy,scale,travel,a}=citySky(c,t);
   const cue=(line:number,i:number)=>t-LINES[line].words[i].start+0.13;
   cloudsdale(c,cx,cy,scale,t);
-  if (t < 73.29) {
-    const change=land(cue(6,5),0.15);
-    if(change<1) letters(c,'Misjudge',963,130-420*change,1380,165,cue(6,3),0.67);
-    letters(c,'Floating',685-1930*turn,133,961,153,cue(6,5),0.36);
-    letters(c,'City',1408-1930*turn,164,476,158,cue(6,6),0.21,true);
-  }
-  if (t > 72.62) {
-    const bx = 1354 + (1 - turn) * 1690;
-    const society = land(cue(7,5),0.24);
-    if (society < 1) {
-      letters(c, 'Alluring', bx, 191-622*society, 965, 154, cue(7,2), 0.49, true);
-      letters(c, 'decor', bx, 374-622*society, 742, 131, cue(7,3), -0.31);
-    }
-    letters(c, 'social', bx, 191, 854, 151, cue(7,5), 0.41);
-    letters(c, 'psychology', bx, 373, 1010, 130, cue(7,6), -0.23, true);
-  }
+  const change=land(cue(6,5),0.15),lift=smooth((t-72.63)/.31);
+  if(change<1) letters(c,'Misjudge',963,130-420*change,1380,165,cue(6,3),0.67);
+  letters(c,'Floating',685-93*lift,133-345*lift,961,153,cue(6,5),0.36);
+  letters(c,'City',1408+79*lift,164-308*lift,476,158,cue(6,6),0.21,true);
   cityBank(c,t,a,travel);
 }
 
@@ -206,6 +194,4 @@ export function cityBank(c:Ctx,t:number,a:number,travel:number) {
     star(c,x,807+63*Math.sin(a*2+i),23+11*Math.cos(a*3+i)+15*hat,gold,0.27*Math.sin(a+i));
   }
   c.save();c.translate(0,84);bank(c,travel,t);c.restore();
-  const d=t-72.986;
-  if (Math.abs(d) < 0.5) cloudCutout(c, 960 - d * 4430, 820, 4.1);
 }

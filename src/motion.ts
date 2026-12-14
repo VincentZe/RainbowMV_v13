@@ -28,7 +28,7 @@ function shot(c: Ctx, scene: Scene, t: number) {
 type Wipe = 'cloud' | 'iris' | 'slats';
 const edits: [number, number, Wipe][] = [
   [U.gate, 0.105, 'slats'],
-  [U.seq, 0.12, 'slats'], [U.vortex, 0.20, 'iris'],
+  [U.seq, 0.12, 'slats'], [U.reactor, 0.20, 'iris'],
 ];
 
 // Draw the incoming set through a moving matte, then paint the leading edge
@@ -57,8 +57,10 @@ export function drawEdit(c: Ctx, current: Scene, t: number) {
   } else {
     path.moveTo(x + 160, 0); path.lineTo(W + 860, 0); path.lineTo(W + 860, H); path.lineTo(x - 160, H); path.closePath();
   }
-  shot(c, before, Math.min(t, cut - 0.001));
-  c.save(); c.clip(path); shot(c, after, Math.max(t, cut)); c.restore();
+  // Keep both travelling sets moving while the ring passes the lens.
+  const moving=kind==='iris';
+  shot(c, before, moving?t:Math.min(t, cut - 0.001));
+  c.save(); c.clip(path); shot(c, after, moving?t:Math.max(t, cut)); c.restore();
   c.save();
   if (kind === 'cloud') {
     for (let j = -1; j < 8; j++) {

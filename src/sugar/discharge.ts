@@ -159,53 +159,95 @@ export function powerGrid(world:T.Scene){
   };
 }
 
-// Keep the bearing entrance and the die approach. Between them cut on attacks,
-// holding the point of contact in frame even as the violet strand recoils.
+// Time, camera position, aim, roll (radians), vertical lens angle. Separate
+// splines keep momentum through each accent without filtering across edits.
+type Pose=[number,number,number,number,number,number,number,number,number];
+function shot(keys:Pose[]){
+  return new T.CubicInterpolant(keys.map(k=>k[0]),keys.flatMap(k=>k.slice(1)),8);
+}
+
+// Skim the feed, turn over the strings, then ride the current up the flutes.
+const climbShot=shot([
+  [48.18, -26.92,5.6,8.55, -18.94,0,3.6, -.17,49],
+  [48.45, -25.33,2.74,6.49, -16.54,.13,3.08, -.09,54],
+  [48.73, -22.94,1.26,4.43, -14.9,.91,2.03, .065,60],
+  [48.97, -21.12,1.13,4.34, -16.26,.23,-.94, .17,59],
+  [49.14, -20.04,1.39,3.88, -18.91,-.86,-4.32, .145,57],
+  [49.24, -19.61,1.52,2.9, -20.82,-.21,-5.62, .084,54],
+  [49.32, -19.4,1.62,1.9, -21.51,2.13,-5.54, .01,52],
+  [49.48, -19.21,3.88,-.22, -21.68,5.48,-5.53, -.135,49],
+  [49.72, -20.05,6.53,-1.64, -21.72,7.52,-5.61, -.16,44],
+  [49.94, -21,7.38,-1.94, -21.58,7.55,-5.61, -.085,43],
+  [50.072,-21.49,7.54,-1.98, -21.26,6.94,-5.61, -.05,45],
+]);
+
+// One descending arc becomes a travelling close-up along all five strikes.
+const captureShot=shot([
+  [50.06, -10.69,.62,14.72, -17.44,2.89,.7, -.135,50],
+  [50.25, -11.31,-.61,13.36, -17.29,1.19,1.32, -.09,51],
+  [50.52, -12.69,-2.18,9.23, -16.86,-.32,2.02, .035,53],
+  [50.85, -14.52,-2.96,6.33, -16.08,-.38,2.54, .16,48],
+  [51.04, -14.84,-2.8,6.02, -15.71,-.43,2.82, .12,47],
+  [51.234,-15.04,-2.34,6.14, -14.79,-.23,3.29, .016,45],
+  [51.44, -15.34,-1.94,6.55, -14.36,-.13,3.52, -.11,46],
+  [51.81, -15.16,-1.07,7.69, -13.18,.42,3.79, -.205,49],
+  [52.02, -14.16,-.56,7.88, -12.61,.74,3.88, -.17,48],
+  [52.195,-12.93,.38,7.96, -11.77,1.21,4, -.115,46],
+  [52.38, -11.66,1.4,8.38, -10.67,1.96,4, -.05,49],
+]);
+
+// The eye keeps flying while the cable whips across it. Run out along the
+// last pulse to the nip, then open up around the shaft as the colour spreads.
+const releaseShot=shot([
+  [52.36, -19.86,2.31,15.61, -10.02,2.38,3.92, -.092,51],
+  [52.65, -18.06,3.72,18.8, -9.46,3.62,4.97, -.13,54],
+  [53.135,-13.41,4.71,20.72, -10.83,4.16,5.81, .042,51],
+  [53.52, -9.38,5.52,20.05, -11.08,4.42,6.22, .118,49],
+  [53.913,-5.76,7.54,17.95, -10.48,4.81,6.97, .07,49],
+  [54.22, -5.02,8.24,16.61, -9.69,5.06,7.31, -.011,51],
+  [54.502,-6.08,7.55,15.79, -10.19,5.24,7.17, -.119,52],
+  [54.692,-8.27,6.01,13.31, -10.51,4.26,6.4, -.105,50],
+  [54.891,-10.93,2.86,8.32, -10.49,2.16,3.98, .042,46],
+  [54.97, -11.27,2.26,7.73, -10.22,2.04,3.93, .083,48],
+  [55.07, -10.61,1.99,7.56, -8.17,2.08,3.79, .131,52],
+  [55.18, -8.74,1.66,7.37, -5.21,2.34,3.68, .167,56],
+  [55.32, -5.83,1.1,8.01, -1.22,2.49,3.59, .134,59],
+  [55.454,-4.72,.13,11.34, -.21,1.42,2.72, .088,60],
+  [55.63, -4.11,-2.01,20.41, 0,.25,1.1, .05,57],
+  [55.89, -2.87,-1.6,38.23, 0,0,0, .013,52],
+  [56.1,   .8,.14,42.33, 0,0,0, -.012,49],
+  [56.31,  5.06,2.87,39.63, 0,0,0, -.051,49],
+  [56.65,  8.63,5.52,20.2, 0,0,0, -.074,51],
+  [56.96,  5.75,3.66,9.39, 0,0,0, -.014,49],
+  [57.16,  3.52,1.86,8.75, 0,0,0, 0,49],
+]);
+
+const firstStrike=contacts[0]-.012,breakaway=escape-.012;
+export function shutterSpan(t:number){
+  // Keep the exposure inside a single shot, and off the lightning accents.
+  const sweep=(a:number,b:number)=>ramp(a,a+.13,t)*(1-ramp(b-.13,b,t));
+  return .0045*Math.max(sweep(48.46,49.82),sweep(50.17,50.93),sweep(54.56,55.97),sweep(56.28,56.77));
+}
+
 export function followArc(cam:T.PerspectiveCamera,t:number,rails:Rails){
-  if(t<=48.18||t>=57.16)return;
-  const at=(x:number,y:number,z:number,tx:number,ty:number,tz:number,roll:number)=>{
-    cam.position.set(x,y,z);cam.lookAt(tx,ty,tz);cam.rotateZ(roll);
-  };
-  if(t<49.3){
-    const v=invLerp(48.18,49.3,t),f=ramp(48.18,48.96,t);
-    const x=lerp(cam.position.x,-30+12*v,f),y=lerp(cam.position.y,1.7+.9*v,f);
-    const z=lerp(cam.position.z,5.8+3.4*v,f),pan=ramp(48.67,49.4,t);
-    at(x,y,z,lerp(-21+10.2*ramp(46.94,51.234,t),-12-6*pan,f),.96*pan+1.25*pan**3,3.6-8.3*pan,-.24+.34*ramp(46.94,51.234,t)+.17*f-.32*pan);
-  }else if(t<contacts[0]-.012){
-    const v=invLerp(49.3,50.072,t),up=ease.outCubic(v*.98);
-    at(-25.2+4.42*v,-1.36+8.82*up,.72-2.34*v,-21.6,1.17+6.54*up,-5.66,.29-.41*v);
-  }else if(t<contacts[1]-.012){
-    const v=invLerp(contacts[0],contacts[1],t);
-    at(-9.5-4.42*v,.83-2.47*v,15-4.2*v,-17+1.56*v,2.49-3.46*v,1.07,-.18+.23*v);
-  }else if(t<contacts[3]-.012){
-    const v=invLerp(contacts[1],contacts[3],t),u=ramp(50.91,51.35,t);
-    at(-14.24+.98*v,-3.12+1.12*v,6.41-.72*v,-16.11+1.53*u+1.36*v**3,-.49+.28*u,2.61+.57*u,.27-.39*v);
-  }else if(t<escape-.012){
-    const v=invLerp(contacts[3],escape,t);
-    at(-16.6+3.95*v,-.96+.81*v,8.39-.73*v,-13.27+2.29*v,.4+.88*v,3.89,-.34+.34*v);
-  }else if(t<lock-.012){
-    const tip=rails[violet].point, leap=ramp(escape,53.17,t),hunt=ramp(53.08,catchAt,t);
-    const grab=ramp(catchAt-.02,catchAt+.11,t),tug=ramp(pull-.02,pull+.12,t);
-    const angle=-.62+.82*leap+.22*hunt-.58*tug;
-    const d=17.7-4.62*leap-3.42*hunt-1.62*grab-1.32*tug;
-    const x=lerp(-8.1,tip.x,leap),y=lerp(1.52,lerp(4.62,tip.y,.38+.62*grab),leap);
-    const z=lerp(3.4,tip.z,leap);
-    at(x+d*sin(angle),y+3.2-4.1*leap+3.6*hunt,z+d*cos(angle),x,y,z,-.19+.42*leap-.37*hunt+.23*tug);
-  }else if(t<55.44){
-    const p=rails[violet].point,v=invLerp(lock,55.454,t);
-    at(p.x-1.84+3.95*v,2.49+.58*v,7.6+1.91*v,p.x+1.46*v*v,2.1,p.z,.17-.28*v);
-  }else{
-    const v=invLerp(55.44,56.45,t),out=ease.outCubic(v*1.55),end=ramp(56.18,57.16,t);
-    const az=-.72+.98*v,dist=17+25*out;
-    const original=cam.quaternion.clone();
-    const pos=cam.position.clone();
-    cam.position.set(dist*sin(az),-5+13*v,dist*cos(az));cam.lookAt(-2+2*out,0,0);cam.rotateZ(.22-.38*v);
-    cam.quaternion.slerp(original,end);cam.position.lerp(pos,end);
+  const mix=ramp(48.18,48.43,t)*(1-ramp(56.79,57.16,t));
+  if(!mix){
+    if(cam.fov!==49){cam.fov=49;cam.updateProjectionMatrix();}
+    return;
   }
+  const path=t<firstStrike?climbShot:t<breakaway?captureShot:releaseShot;
+  const [x,y,z,tx,ty,tz,roll,fov]=path.evaluate(t);
+  const original=cam.quaternion.clone(),pos=cam.position.clone();
+  const aim=new T.Vector3(tx,ty,tz);
+  const follow=ramp(escape,52.84,t)*(1-ramp(pull,lock,t));
+  aim.lerp(rails[violet].point,.26*follow);
+  cam.position.set(x,y,z);cam.lookAt(aim);cam.rotateZ(roll);
+  cam.position.lerp(pos,1-mix);cam.quaternion.slerp(original,1-mix);
+  cam.fov=lerp(49,fov,mix);cam.updateProjectionMatrix();
   for(const beat of [...contacts,escape,53.135,catchAt,pull,55.454]){
     const dt=t-beat;
-    if(dt<0||dt>.19)continue;
-    const kick=Math.exp(-dt*18);
-    cam.translateY(.113*kick*cos(dt*52));cam.rotateZ(.022*kick*sin(dt*48));
+    if(dt<0||dt>.2)continue;
+    const kick=sin(dt*41)*Math.exp(-dt*19)*(1-ramp(.13,.2,dt));
+    cam.translateZ(.047*cam.position.distanceTo(aim)*kick);cam.translateY(.064*kick);
   }
 }

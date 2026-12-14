@@ -331,8 +331,8 @@ export function comet(c:Ctx,x:number,y:number,t:number,r:number,heat:number) {
 
 let flight: ReturnType<typeof createFlight> | undefined;
 export function flightRenderer() { return (flight??=createFlight()).renderer; }
-let offline=false;
-export function enableFlightExposure() { offline=true; }
+export let offlineExposure=false;
+export function enableFlightExposure() { offlineExposure=true; }
 
 // The six cuts glow separately until their tips meet at the leading star.
 function lightTips(c:Ctx,{uniforms,camera}:ReturnType<typeof createFlight>) {
@@ -361,7 +361,7 @@ function expose(c:Ctx,scene:ReturnType<typeof createFlight>,t:number,heat:number
   const {world,renderer,camera,prior,uniforms,geo,columns}=scene;
   const run=smooth((t-.77)/.63)*(1-smooth((t-2.97)/.52));
   const shutter=.019+.032*heat+.025*run;
-  const span=offline?smooth((t-1.32)/1.16)*(.004+.0024*heat):0;
+  const span=offlineExposure?smooth((t-1.32)/1.16)*(.004+.0024*heat):0;
   const sample=(time:number,alpha:number)=>{
     const head=position(camera,time);
     position(prior,Math.max(0,time-shutter));
