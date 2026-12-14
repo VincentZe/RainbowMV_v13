@@ -5,17 +5,18 @@ import { Ctx, FONT_MONO, font, fillBg, shake, hazard } from './draw';
 import type { Scene } from './scenes';
 import { alloy, casing, dial, foundryWall } from './factoryArt';
 import { strip } from './celluloid';
-import { race } from './escape';
+import { bridge, clearPaper, inspectionStart } from './return/path';
 import { pressLine } from './pressLine';
-import { inspection } from './registration';
-import { chorus, dropout, typePress } from './kinetic';
+import { chorus } from './kinetic';
+import { arena } from './arena';
+import { forge } from './forge';
 import { reactor } from './reactor';
 import { coda } from './coda';
 import { type, six } from './spectrum';
 
 export const U = {
-  hall: 87.7475, gate: 93.90, derail: 112.3465, seq: 124.65,
-  reactor: 127.732, vortex: 136.95, reprise: 149.25, chorus: 161.5445, outro: 186.1435, end: 229.974,
+  hall: 87.7475, gate: 94.467, derail: 112.3465, seq: 124.65,
+  reactor: bridge, vortex: 136.95, reprise: 149.25, chorus: 161.5445, outro: 186.1435, end: 229.974,
 };
 
 // =====================================================================
@@ -74,23 +75,24 @@ function pistons(ctx: Ctx, t: number) {
 
 export const SCENES3: Scene[] = [
   { id: 'hall', start: U.hall, end: U.gate, draw: reactor },
-  { id: 'type-press', start: U.gate, end: 100.05, draw: typePress },
-  { id: 'horrors', start: 100.05, end: 106.2, draw: typePress },
-  { id: 'through', start: 106.2, end: U.derail, draw: typePress },
+  { id: 'fold', start: U.gate, end: 100.041, draw: forge },
+  { id: 'glaze', start: 100.041, end: 106.209, draw: forge },
+  { id: 'forge', start: 106.209, end: U.derail, draw: forge },
   { id: 'intake', start: U.derail, end: 113.121, draw: pressLine },
   { id: 'splitter', start: 113.121, end: 113.891, draw: pressLine },
   { id: 'derail', start: 113.891, end: 115.428, draw: pressLine },
   { id: 'pistons', start: 115.428, end: 116.182, draw: pistons },
-  { id: 'letterpress', start: 116.182, end: 118.487, draw: pressLine },
-  { id: 'inspection', start: 118.487, end: U.seq, draw: inspection },
-  { id: 'colour-track', start: U.seq, end: U.reactor, draw: race },
+  { id: 'letterpress', start: 116.182, end: inspectionStart, draw: pressLine },
+  { id: 'inspection', start: inspectionStart, end: clearPaper, draw: pressLine },
+  { id: 'return', start: clearPaper, end: U.seq, draw: reactor },
+  { id: 'colour-track', start: U.seq, end: U.reactor, draw: reactor },
   { id: 'reactor', start: U.reactor, end: U.vortex, draw: reactor },
   { id: 'vortex', start: U.vortex, end: 143.1, draw: reactor },
   { id: 'shift', start: 143.1, end: U.reprise, draw: reactor },
-  { id: 'dry-pluck', start: U.reprise, end: 152.318, draw: dropout },
-  { id: 'ink-test', start: 152.318, end: 155.407, draw: dropout },
-  { id: 'lattice', start: 155.407, end: 158.482, draw: dropout },
-  { id: 'empty-proof', start: 158.482, end: U.chorus, draw: dropout },
+  { id: 'dry-pluck', start: U.reprise, end: 152.318, draw: arena },
+  { id: 'colosseum', start: 152.318, end: 155.02, draw: arena },
+  { id: 'stellarator', start: 155.02, end: 158.482, draw: arena },
+  { id: 'zero-field', start: 158.482, end: U.chorus, draw: arena },
   { id: 'voice-1', start: U.chorus, end: 167.741, draw: chorus },
   { id: 'voice-2', start: 167.741, end: 174.01, draw: chorus },
   { id: 'voice-3', start: 174.01, end: 180.069, draw: chorus },

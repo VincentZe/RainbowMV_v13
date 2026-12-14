@@ -1,10 +1,8 @@
 import { LINES } from './data';
-import { reactor } from './reactor';
-import { dryPluck } from './strings';
 import { land, rhythm, strike } from './rhythm';
 import { Ctx, fillBg } from './draw';
 import { W, H, ease, lerp, smooth } from './util';
-import { dot, ink, micro, paper, signal, six, spline, tau, type, wheel } from './spectrum';
+import { ink, paper, signal, six, spline, tau, type, wheel } from './spectrum';
 
 // Letter widths trade space like linked pistons; the total measure stays fixed.
 function flex(c:Ctx,word:string,x:number,y:number,w:number,h:number,t:number,age:number,color:string,outline=false) {
@@ -23,67 +21,6 @@ function flex(c:Ctx,word:string,x:number,y:number,w:number,h:number,t:number,age
 function spectrumRule(c:Ctx,x:number,y:number,w:number,h:number,progress:number) {
   for(let i=0;i<6;i++) {
     c.fillStyle=six[i];c.fillRect(x+i*w/6,y,w/6+0.5,h*ease.outCubic((progress-i*0.065)*1.55));
-  }
-}
-
-// The machine is built of letters: a circular registration head and a conveyor
-// of words. At the end of each line the rollers close on the remaining ink.
-export function typePress(c:Ctx,t:number) {
-  const index=t<100.05?13:t<106.20?14:15;
-  const line=LINES[index], a=t-line.start, age=(i:number)=>t-line.words[i].start;
-  const {kick:k,snare,hat,drive,voice}=rhythm(t), b=drive-strike('kick',line.start).travel;
-  const mirror=index===15, panic=index===14, shift=land(age(4)-0.13,0.27);
-  const bg=panic?signal:mirror?paper:ink, fg=panic||mirror?ink:paper;
-  fillBg(c,bg);
-  const r=290+47*k+55*shift+10*voice, cx=mirror?464:1456;
-  c.save(); c.translate(cx,494);c.rotate(-0.12*a-0.37*b);
-  for(let j=0;j<96;j++) {
-    c.rotate(tau/96); c.fillStyle=j%8?fg:panic?paper:signal;
-    c.fillRect(-3,r+17,6,j%8?11+20*hat:48+17*snare);
-  }
-  for(let i=0;i<6;i++) {
-    const a0=i*tau/6;
-    c.beginPath(); c.arc(0,0,r-35,a0,a0+0.89); c.lineWidth=54;c.strokeStyle=panic?fg:six[i]; c.stroke();
-    c.beginPath(); c.arc(0,0,r-84,a0,a0+0.97); c.lineWidth=4; c.strokeStyle=fg;c.stroke();
-  }
-  c.restore();
-  c.save();c.translate(cx,494);c.rotate(a*0.16+b*0.29);
-  for(let i=0;i<12;i++) {
-    c.rotate(tau/12);c.fillStyle=panic?paper:fg;
-    c.save();c.translate(0,r*0.4); c.rotate(0.15+0.86*voice+0.38*snare); c.fillRect(-16,0,32,r*0.31);c.restore();
-  }
-  c.restore();
-  dot(c,cx,494,124,bg);
-  const count=Math.min(99,Math.floor(100*smooth(a/(line.end-line.start))));
-  type(c,panic?'!!':String(count).padStart(2,'0'),cx,494,168,121,panic?paper:signal);
-  const tx=mirror?1328:590;
-  for(let i=0;i<=70;i++) {
-    c.fillStyle=i%5?fg:panic?paper:signal; c.fillRect(tx-482+13.7*i,91,3,i%5?15:37);
-  }
-  const measure=904-122*shift;
-  const enter=land(a,0.19);
-  const indexWord=age(4)<-0.04?'IN THE':age(5)<-0.04?'WHERE':panic?'ALL YOUR':'NOT A';
-  const marker=age(4)<-0.04?a:age(5)<-0.04?age(4):age(5);
-  c.fillStyle=bg;c.fillRect(tx-214,70,428,100);
-  type(c,indexWord,tx,112,343,75*land(marker,0.08),panic?paper:signal);
-  if(!panic) spectrumRule(c,tx-measure/2,841,measure,23,enter);
-  const words=panic?['FEARS','HORRORS']:['SINGLE','SOUL'];
-  const label=shift<0.5?['RAINBOW','FACTORY']:words;
-  const q=0.04+0.96*Math.abs(2*shift-1);
-  c.save();c.translate(tx,482);c.transform(1,0,Math.sin(a*1.32)*0.065,1,0,0);
-  for(let i=0;i<2;i++) {
-    const cue=shift<0.5?age(i+2):age(i===1 && panic?9:i+7);
-    const stamp=land(cue,0.055)*(1-smooth(cue/0.29)), hi=cue>=-0.01 && cue<0.48;
-    type(c,label[i],0,(i-0.5)*304,measure*enter*(0.96+0.065*stamp+0.018*k),(242+45*stamp+14*voice)*q,hi?(panic?paper:signal):fg,cue<-0.01?2.1:0);
-  }
-  c.restore();
-  const shut=land(age(panic?11:10),0.14);
-  if(shut>0) {
-    c.save();c.translate(960,476);c.rotate(-0.065*(1-shut));
-    c.fillStyle=fg;c.fillRect(-1020,-379*shut,2040,758*shut);
-    type(c,panic?'COME':'GETS',0,-271,534,99*shut,bg);
-    flex(c,panic?'TRUE':'THROUGH',0,55,1740,(475+50*voice)*shut,t,age(panic?11:10)+0.12,bg);
-    c.restore();
   }
 }
 
@@ -108,7 +45,7 @@ export function chorus(c:Ctx,t:number) {
       c.save();c.translate(x,518); c.rotate((odd?1:-1)*(a*0.27+0.29*push+0.42*snare));
       for(let j=0;j<24;j++) {
         const w=239+37*Math.sin(j*0.22+a*2.2)+45*k+39*voice;
-        c.beginPath(); c.ellipse(0,0,w,63+j*7,j*0.079,0,tau*slide);
+        c.beginPath(); c.ellipse(0,0,w,63+j*7,j*0.079,0,tau*(index===16?1:slide));
         c.strokeStyle=j===12?accent:fg; c.lineWidth=j===12?11:1.9;c.stroke();
       }
       c.restore();
@@ -122,7 +59,7 @@ export function chorus(c:Ctx,t:number) {
     const thickness=loud?37:4;
     for(let j=0;j<6;j++) {
       const split=(j-2.5)*(loud?45:33)*(1-lift);
-      c.fillStyle=six[j];c.fillRect(0,1008+split,1920*(1-lift),thickness);
+      c.fillStyle=six[j];c.fillRect(0,1008+split,1920*(1-lift)*(index===16?smooth((a+.17)/.21):1),thickness);
     }
     if(lift>0) {
       const scale=1+0.072*(land(age(2))-2*land(age(3)))+0.025*k;
@@ -168,59 +105,5 @@ export function chorus(c:Ctx,t:number) {
     type(c,odd?'GETS':'COME',960,258,1750,346*p,ink);
     flex(c,odd?'THROUGH':'TRUE',960,729,1750,435+42*voice+36*k,t,age(last+1)+0.104,paper);
     c.restore();
-  }
-}
-
-export function dropout(c:Ctx,t:number) {
-  const {drive,kick:k,snare,hat}=rhythm(t),b=drive-strike('kick',149.14).travel;
-  const out=0.29*land(t-160.978,0.16)+0.26*land(t-161.172,0.11)+0.45*land(t-161.367,0.1);
-  if(t<152.34) dryPluck(c,t);
-  else if(t>=158.04) {
-    fillBg(c,ink);
-    const rise=land(t-159.031,.49), drop=land(t-160.403,.37);
-    const h=640+87*k-238*drop;
-    for(let i=0;i<16;i++) {
-      const slide=(1-rise)*(i%2?1:-1)*550+snare*45*Math.cos(i);
-      c.save();c.beginPath();c.rect(0,i*67.5,W,68);c.clip();
-      type(c,'00/06',960+slide,540,1680,h,paper,drop>0.5?2:0);c.restore();
-    }
-    for(let i=0;i<6;i++) {
-      const x=80+i*298,y=67+hat*9;
-      c.strokeStyle=paper;c.lineWidth=3;c.strokeRect(x,y,263,55);
-      micro(c,`0${i+1}   /   --`,x+131,y+28,paper,30);
-    }
-    micro(c,'RF   013     /     NO INK',960,989,paper,42);
-  }
-  // The six plates slide apart to expose the same colour order on the lattice.
-  if(t>=154.85 && t<158.5) {
-    c.save();
-    if(t>158.04) {
-      c.beginPath();
-      for(let j=0;j<16;j++) {
-        const width=1920*(1-land(t-158.482+.021*Math.abs(j-7.5),.26));
-        c.rect(j%2?1920-width:0,j*67.5,width,68);
-      }
-      c.clip();
-    }
-    reactor(c,t);c.restore();
-  }
-  // One letter per colour channel. Each column passes the frame on a different beat subdivision.
-  if(t>151.8 && t<155.45) {
-    for(let i=0;i<6;i++) {
-      const off=(i%2?1:-1)*H*(1-land(t-152.318+(5-i)*0.052,0.226)-land(t-155.407+(5-i)*0.061,0.231));
-      const y=540+65*Math.sin(i*1.42-b*0.93);
-      const h=Math.min(823-2*Math.abs(y-540),536+151*Math.cos(b*1.65-i*0.9)+126*k);
-      c.save(); c.translate((i+0.5)*320,off);
-      c.fillStyle=six[i]; c.fillRect(-161,0,322,H);
-      type(c,'COLOUR'[i],0,y,260,h,ink,i>2?2.3:0);
-      c.fillStyle=ink; c.fillRect(-130,96,260,5); c.fillRect(-130,979,260,5);
-      micro(c,i>2?'--':`0${i+1}`,0,55,ink,40);
-      for(let j=0;j<=26;j++) c.fillRect(-130+10*j,1004,3,j%5?17:39);
-      c.restore();
-    }
-  }
-  if(out>0) {
-    c.fillStyle=ink;
-    for(const side of [-1,1]) c.fillRect(0,side<0?0:H-540*out,W,540*out+1);
   }
 }

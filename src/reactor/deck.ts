@@ -17,7 +17,7 @@ function grating(world:T.Scene){
   }
   annulus(grateOuter,35,deck-.012,iron);annulus(grateOuter,35,deck-1.3,coal);
   annulus(mouthRadius,grateInner,deck-.025,coal);deckRim(world,fixed);
-  drum(deck-.69,grateOuter,1.31,iron);drum(deck-.63,grateInner-.08,1.24,steel);
+  drum(deck-.69,grateOuter,1.31,iron);drum(deck-.49,grateInner-.08,.96,steel);
   drum(deck-1.28,grateOuter-.03,.08,ice,true);drum(deck-.56,grateInner,.09,warm,true);
   box(0,deck-.19,mid,4.82,.38,span+.18,iron);
   for(const s of [-1,1])box(2.3*s,deck,mid,.12,.04,span+.11,white,true);
@@ -55,9 +55,59 @@ function grating(world:T.Scene){
   });
 }
 
+const bayX=-13.4,bayZ=-17.7;
+
+// The hoist releases a complete cassette, not a recoloured part of the jaw.
+function cassette(){
+  const body=new T.Group(),k=kit(body);
+  k.box(0,1.94,0,2.23,3.8,2.12,coal);
+  for(let i=0;i<6;i++){
+    k.box((i-2.5)*.34,1.97,0,.247,3.36,2.16,silk[i],true);
+    k.box((i-2.5)*.34,1.97,1.09,.049,3.36,.08,white,true);
+  }
+  for(const y of [.17,3.62]){
+    k.box(0,y,0,2.32,.3,2.36,steel);k.box(0,y+.11,0,2.35,.071,2.42,ceramic);
+    for(let j=-3;j<=3;j++)k.box(j*.29,y,1.21,.14,.13,.04,j%2?coal:enamel);
+  }
+  for(const s of [-1,1])k.box(1.06*s,1.87,0,.089,3.61,2.26,iron);
+  k.finish();return body;
+}
+
+function magazine(world:T.Scene,body:T.Group){
+  const rack=new T.Group();rack.name='RF_Magazine';world.add(rack);
+  rack.position.set(bayX,deck,bayZ);
+  const k=kit(rack);
+  k.box(8.8,3.84,-6.57,23.4,7.68,.78,iron);
+  k.box(8.8,8.26,-4.32,23.73,1.22,5.54,steel);
+  k.box(8.8,7.62,-2.04,22.2,.119,.39,white,true);
+  plate(rack,'B   /   13',5.3,1.09,coal,enamel).position.set(0,8.26,-1.53);
+  for(let bay=0;bay<5;bay++){
+    const x=bay*4.4,z=bay?-4.15:0;
+    k.box(x,8.9,-4.32,4.18,.13,4.93,iron);
+    for(let n=-4;n<=4;n++)k.box(x,9.01,-4.32+n*.44,3.87,.1,.25,steel);
+    if(bay)for(let n=-3;n<=3;n++)k.box(x+n*.43,8.32,-1.52,.31,.56,.091,n%2?iron:enamel);
+    for(const h of [.37,.96])k.box(x,h,(z-6)/2,3.89,.63,9+z,h>.5?steel:iron);
+    for(const s of [-1,1]){
+      k.box(x+s*1.69,1.28,(z-6)/2,.12,.1,9.15+z,enamel,true);
+      k.box(x+1.89*s,4.02,-4.26,.24,7.51,3.98,steel);
+      k.box(x+1.89*s,4.02,-2.24,.103,6.49,.075,ceramic,true);
+    }
+    if(bay){
+      const parked=body.clone();parked.position.set(x,1.26,z);rack.add(parked);
+    }
+    for(let j=-3;j<=3;j++)k.box(x+j*.43,.78,z+1.54,.23,.3,.11,j%2?coal:enamel,false,0,0,-.32);
+  }
+  k.finish();
+}
+
 function reload(world:T.Scene){
   const track=kit(world),bridge=new T.Group(),trolley=new T.Group(),grab=new T.Group();
   world.add(bridge);bridge.add(trolley);trolley.add(grab);
+  bridge.name='RF_TravellingBridge';trolley.name='RF_Trolley';grab.name='RF_Gripper';
+  const load=cassette();magazine(world,load);world.add(load);load.name='RF_Cartridge_13';
+  plate(load,'13',.81,.52,coal,white).position.set(0,1.85,1.17);
+  const tag=plate(load,'13',1.65,1.1,coal,enamel);tag.position.set(1.119,1.94,0);tag.rotation.y=PI/2;
+  const jaws:T.Group[]=[];
   const truss=kit(bridge),motor=kit(trolley),clamp=kit(grab);
   for(const s of [-1,1]){
     const x=19.75*s;
@@ -82,29 +132,35 @@ function reload(world:T.Scene){
     motor.box(0,18.61,2.18*s,5.69,2.69,.54,iron);
     motor.box(0,17.24,2.18*s,5.69,.1,.54,warm,true);
     motor.box(2.47*s,17.86,0,.63,2.15,4.04,enamel);
-    clamp.box(1.27*s,2.09,0,.38,4.2,2.47,iron);
-    clamp.box(1.29*s,.51,0,.47,.64,2.56,enamel);
-    clamp.box(1.28*s,2.29,1.26,.24,2.71,.09,white,true);
-    clamp.box(0,4.27,s*.96,3.61,.8,.71,enamel);
+    const jaw=new T.Group(),j=kit(jaw);jaws.push(jaw);grab.add(jaw);
+    jaw.name=s<0?'RF_Clamp_L':'RF_Clamp_R';
+    j.box(1.32*s,2.23,0,.38,3.91,2.47,iron);
+    j.box(1.35*s,.55,0,.45,.55,2.56,enamel);
+    j.box(1.31*s,2.29,1.26,.18,2.71,.09,white,true);
+    for(const y of [1.02,3.36]){
+      j.box(1.64*s,y,0,.29,.51,2.41,steel);
+      j.cylinder(1.64*s,y,1.23,.16,.14,ceramic,false,PI/2);
+    }
+    j.finish();clamp.box(0,4.27,s*.96,4.43,.8,.71,enamel);
   }
   plate(trolley,'RF  /  13',5.28,2.09,white).position.set(0,18.6,2.47);
-  plate(bridge,'RELOAD',6.33,1.58,coal,enamel).position.set(-8.55,18.53,2.06);
+  plate(bridge,'RELOAD',6.33,1.58,coal,enamel).position.set(-13.46,18.53,2.06);
   motor.box(0,17.21,0,4.82,.87,3.85,steel);
   clamp.box(0,4.32,0,3.24,.87,2.99,steel);
-  clamp.box(0,1.94,0,2.23,3.8,2.12,coal);
-  for(let i=0;i<6;i++){
-    clamp.box((i-2.5)*.34,1.97,0,.247,3.36,2.16,silk[i],true);
-    clamp.box((i-2.5)*.34,1.97,1.09,.049,3.36,.08,white,true);
-  }
+  for(let j=-4;j<=4;j++)clamp.box(j*.43,4.24,1.33,.22,.43,.044,coal,false,0,0,-.42);
   for(const k of [track,truss,motor,clamp])k.finish();
   const piston=new T.Group(),rods=kit(piston);trolley.add(piston);
   for(const s of [-1,1])for(const v of [-1,1])rods.cylinder(s*1.23,.5,v*.83,.152,1,ceramic);
   rods.cylinder(0,.5,0,.78,1,iron);rods.finish();
   return (t:number)=>{
-    const hoist=ramp(127.62,128.69,t),returning=ramp(128.36,130.2,t);
-    bridge.position.z=-17.7*returning;
-    trolley.position.x=-13.4*ramp(128.25,129.78,t);
-    grab.position.y=deck+5.26*hoist-4*ramp(130.2,131.38,t);
+    const hoist=ramp(127.62,128.694,t),returning=ramp(128.36,130.2,t);
+    const release=ramp(131.383,131.69,t),clear=ramp(131.68,132.345,t);
+    const x=bayX*ramp(128.25,129.78,t),y=deck+.14+5.12*hoist-4*ramp(130.2,131.383,t);
+    bridge.position.z=bayZ*returning;
+    trolley.position.x=x+26.8*ramp(132.345,134.12,t);
+    load.position.set(x,y,bridge.position.z);
+    grab.position.y=y+4.26*clear;
+    jaws.forEach((jaw,j)=>jaw.position.x=(j?1:-1)*.58*release);
     piston.position.y=grab.position.y+4.35;piston.scale.y=17.3-piston.position.y;
   };
 }

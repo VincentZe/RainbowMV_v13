@@ -58,13 +58,13 @@ function night(c: Ctx, t: number, travel: number, empty=false) {
 }
 
 // The camera follows the phrase rather than snapping up and down on each pick.
-export function pluck(c: Ctx, t: number, empty = false) {
+type Landing = { mix:number, point:(u:number,i:number)=>[number,number] };
+export function pluck(c: Ctx, t: number, empty = false, landing?:Landing) {
   const score=empty?dry:guitar;
   const open=smooth((t-17.46)/(empty ? .91 : firstPick-17.46));
   const pull=empty?smooth((t-21.23)/.407):smooth((t-21.42)/.46);
   const release=smooth((t-snap)/(bookStart-snap));
   const travel=(t-18.38)*888, drift=lerp(travel,2770,pull);
-  night(c,t,drift,empty);
   const lane=fret(t,empty);
   const follow=empty?lane:(fret(t-.2,false)+2*fret(t-.1,false)+3*lane+2*fret(t+.1,false)+fret(t+.2,false))/9;
   const roll=(.23*Math.cos((t-18.24)*1.9)-.13)*(1-pull);
@@ -96,12 +96,36 @@ export function pluck(c: Ctx, t: number, empty = false) {
     const radius=(216+18*i)*(1+.28*u);
     const ix=lerp(960+radius*Math.cos(angle),x,open);
     const iy=lerp(540+radius*Math.sin(angle)+110*(u-.5),y,open);
+    if(landing){
+      const [px,py]=landing.point(u,i);
+      return [lerp(ix,px,landing.mix),lerp(iy,py,landing.mix)];
+    }
     if(!release)return [ix,iy];
     const [ax,ay]=archPoint(t,u,i);
     const lag=.105*(u*2-1)**2+i*.009;
     const spring=smooth((t-snap-lag)/(bookStart-snap-.15));
     return [lerp(ix,bridgeX+ax,spring),lerp(iy,bridgeY+ay,spring)];
   }
+  const pick=(time:number):[number,number]=>{
+    const f=fret(time,empty);
+    const i=Math.floor(f),x=lerp(lerp(headX,pickX(time),open),960,pull)-(t-time)*888;
+    const u=lerp(.5+(x-960)/2920,.5,release),a=point(u,i),b=point(u,Math.min(i+1,5));
+    const arc=empty?Math.sin((f-i)*Math.PI)*(i%2?-143:131)*(1-pull):-92*Math.sin(Math.PI*clamp((time-firstPick+.35)/.35));
+    const target=empty&&!landing?540:(point(u,2)[1]+point(u,3)[1])/2;
+    return [lerp(a[0],b[0],f-i),lerp(lerp(a[1],b[1],f-i)+arc,target,pull)];
+  };
+  // Open the four points of the last pick around the projected plasma.
+  if(landing){
+    c.save();
+    const [x,y]=pick(t),r=4080*landing.mix**3;
+    c.beginPath();c.rect(0,0,W,H);c.moveTo(x,y-r);
+    c.quadraticCurveTo(x+.14*r,y-.14*r,x+r,y);
+    c.quadraticCurveTo(x+.14*r,y+.14*r,x,y+r);
+    c.quadraticCurveTo(x-.14*r,y+.14*r,x-r,y);
+    c.quadraticCurveTo(x-.14*r,y-.14*r,x,y-r);c.closePath();c.clip('evenodd');
+  }
+  night(c,t,drift,empty);
+  if(landing)c.restore();
   c.save();c.lineJoin='round';c.lineCap='round';
   for(const [index,hit] of score.entries()) {
     const i=hit.lane, first=hit.at, a=t-first, age=smooth(a/.45);
@@ -159,14 +183,6 @@ export function pluck(c: Ctx, t: number, empty = false) {
     }
     c.restore();
   }
-  const pick=(time:number):[number,number]=>{
-    const f=fret(time,empty);
-    const i=Math.floor(f),x=lerp(lerp(headX,pickX(time),open),960,pull)-(t-time)*888;
-    const u=lerp(.5+(x-960)/2920,.5,release),a=point(u,i),b=point(u,Math.min(i+1,5));
-    const arc=empty?Math.sin((f-i)*Math.PI)*(i%2?-143:131)*(1-pull):-92*Math.sin(Math.PI*clamp((time-firstPick+.35)/.35));
-    const target=empty?540:(point(u,2)[1]+point(u,3)[1])/2;
-    return [lerp(a[0],b[0],f-i),lerp(lerp(a[1],b[1],f-i)+arc,target,pull)];
-  };
   const contact=empty?0:hits.reduce((v,h)=>Math.max(v,h.age<0?0:h.force*Math.exp(-h.age*16)),0);
   c.save();c.globalAlpha*=1-release;
   for(let j=26;j>0;j--) {
@@ -186,11 +202,11 @@ export function pluck(c: Ctx, t: number, empty = false) {
 }
 
 const reprise=[149.259,149.64,150.025,150.6,150.799,151.37,151.96];
-export function dryPluck(c:Ctx,t:number) {
+export function dryPluck(c:Ctx,t:number,landing?:Landing) {
   let i=0;
   while(i+1<reprise.length && t>=reprise[i+1])i++;
   const time=i===6?21.637:lerp(dryNotes[i],dryNotes[i+1]??21.637,(t-reprise[i])/(reprise[i+1]-reprise[i]));
-  pluck(c,time,true);
+  pluck(c,time,true,landing);
 }
 
 export function musicBox(c: Ctx, t: number) {

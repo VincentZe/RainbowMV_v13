@@ -4,6 +4,9 @@ import { type Ctx, fillBg } from './draw';
 import { land, rhythm } from './rhythm';
 import { cross, ink, micro, paper, six, tau, type } from './spectrum';
 import { swatch } from './registration';
+import { inspection } from './return/inspection';
+import { dock, inspectionStart, paperTravel, paperView, transfer } from './return/path';
+import { reactor, returnPose } from './reactor';
 import { smooth, W, H } from './util';
 
 const dark = '#0c1722', steel = '#385063', alloy = '#96b3c1', ceramic = '#eee5c9';
@@ -36,7 +39,7 @@ function surface(draw: (c: Ctx) => void, w = W, h = H) {
 
 // The web moves along -Z, from the guide rollers to the two stamping heads.
 function makeLine() {
-  const renderer = new T.WebGLRenderer({ antialias: true, alpha: false });
+  const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setSize(W, H, false); renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFShadowMap;
   const world = new T.Scene(), cam = new T.PerspectiveCamera(44, W / H, 0.08, 90);
@@ -188,11 +191,15 @@ function makeLine() {
   const sheet = group(bed, 0, 0.1, 0);
   const fronts = [0, 1, 2].map(i => surface(c => proof(c, i)));
   const face = new T.MeshBasicMaterial({ map: fronts[0], fog: false });
+  const check=inspection(world,fronts[2]);
   const page = new T.PlaneGeometry(8, 4.5);
   solid(sheet, page, face, 0, 0.016, 0).rotation.x = -half;
   box(sheet, 0, 0, 0, 8, 0.03, 4.5, ceramic);
 
   function animate(t: number) {
+    const testing=t>=inspectionStart;
+    check.root.visible=testing;sheet.visible=!testing;
+    cam.near=testing ? .006 : .08;cam.fov=44;
     cam.up.set(0, 1, 0);
     const a = t - 112.3465, { drive, kick, hat, bass } = rhythm(t);
     const buckle = land(t-114.23,0.34), loose = land(t-115.428,1.14);
@@ -210,7 +217,9 @@ function makeLine() {
         const free = i === 5 ? buckle * smooth((4.84-z)/4.91) : 0;
         const flap = free * Math.sin(z*1.24 + t*8);
         const x = (i - 2.5) * (0.62 + 0.99 * spread) + free * (1.85+loose*3) + flap*0.43;
-        const y = h * (1 - smooth(Math.abs(z + 0.9) / 5.08)) + 0.092 * smooth((-z - 6) / 1.9)
+        // Before the misfeed, a short ripple travels up the violet strip to the nip.
+        const tremor=i===5 ? .35*smooth((z-6.08)/2.24)*(1-smooth((t-112.59)/.46))*Math.sin(z*2.8-19*a) : 0;
+        const y = tremor + h * (1 - smooth(Math.abs(z + 0.9) / 5.08)) + 0.092 * smooth((-z - 6) / 1.9)
           + free * (1.93 + 1.6*loose + 0.62*kick) + 0.89*flap;
         for (let n = 0; n < 2; n++) pos.setXYZ(j * 2 + n, x + (n - 0.5) * (0.618 + 0.19 * spread), y, z);
       }
@@ -224,11 +233,18 @@ function makeLine() {
       head.position.x = (i ? 1 : -1) * 10.1 * retract;
     });
     face.map = fronts[Number(t >= drop[0] - 0.012) + Number(t >= drop[1] - 0.012)];
-    sheet.position.set(0,.1,-4.8*send);
+    const pageZ=dock-paperTravel(t);
+    sheet.position.set(0,.1,pageZ-bed.position.z);
     function aim(x: number, y: number, z: number, tx: number, ty: number, tz: number, roll: number) {
       cam.position.set(x, y, z); cam.lookAt(tx, ty, tz); cam.rotateZ(roll);
     }
-    if (t < 113.121) {
+    if (testing) {
+      check.update(t);
+      const [x,y,z,u,v,w,bank,fov]=paperView(returnPose(t,kick));
+      const s=smooth((t-inspectionStart)/.18),h=8.2-.22*kick-.62*send;
+      cam.up.set(0,0,-1);cam.fov=fov;
+      aim(x*s,h+(.116+z-h)*s,pageZ+.01-(y+.01)*s,u*s,.1+(.016+w)*s,pageZ-v*s,.1+(bank-.1)*s);
+    } else if (t < 113.121) {
       const u = smooth(a/.775);
       aim(-0.6 + 3.04 * u, 4.16 - 2.43 * u, 12.47 - 2.52 * u + 0.23 * kick, 0, 0.35, 6.46, 0.27 - 0.38 * u);
     } else if (t < 113.891) {
@@ -244,12 +260,15 @@ function makeLine() {
       aim(-3.58 + 2.4 * u, 1.88 + 2.93 * u, -2.8 - 3.65 * u, 0, 0.42, -6.42 - 4.57 * u, 0.15 - 0.26 * u);
     } else {
       cam.up.set(0, 0, -1);
-      const crane=smooth((t-116.83)/1.55), pageZ=-11+sheet.position.z;
+      const crane=smooth((t-116.83)/1.55);
       aim(2.28*(1-crane),8.2-.22*kick-.62*send,pageZ+3.68-3.67*crane,0,.1,pageZ,-.13+.23*crane);
     }
     rim.color.set('#72eaff').lerp(new T.Color('#ff4025'),buckle);
     rim.intensity = 1.92 + 1.23 * bass + 0.52 * hat + 4*buckle*kick;
-    renderer.render(world, cam);
+    cam.updateProjectionMatrix();
+    // Once the sheet fills the image, the reel room is visible only through
+    // the cut. Keep the paper and its tools in front at their actual depths.
+    renderer.render(t>=transfer?check.root:world, cam);
   }
   return { renderer, animate };
 }
@@ -263,6 +282,7 @@ export function warmPressLine() {
 
 export function pressLine(c: Ctx, t: number) {
   line ??= makeLine();
+  if(t>=transfer)reactor(c,t);
   line.animate(t);
   c.drawImage(line.renderer.domElement, 0, 0);
 }

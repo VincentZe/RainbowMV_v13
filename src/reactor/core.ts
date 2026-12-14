@@ -1,53 +1,23 @@
 import * as T from 'three';
 import { chord } from '../data';
-import { land, rhythm, strike } from '../rhythm';
+import { rhythm, strike } from '../rhythm';
 import { hash2, lerp } from '../util';
 import { PI, tau, cos, sin, ramp, mod, silk } from '../sugar/design';
-import { ceramic, coal, iron, kit, steel, warm, white } from './works';
-import { deck } from './approach';
+import { coal, white } from './works';
+import { shutters } from './hatch';
 import { mouthRadius } from './layout';
-
-// The six shutter sectors unlock on the fill before the vortex downbeat.
-function shutters(world:T.Group){
-  const hits=[135.229,135.420,135.805,136.001,136.38,136.578];
-  const sectors=hits.map((at,i)=>{
-    const pivot=new T.Group(),blade=new T.Group();world.add(pivot);pivot.add(blade);
-    pivot.rotation.y=i*PI/3;
-    const shell=new T.CylinderGeometry(5.99,5.99,.54,26,1,false,-.515,1.03);
-    blade.add(new T.Mesh(shell,new T.MeshPhongMaterial({color:ceramic,specular:0x778899,shininess:29})));
-    const k=kit(blade);
-    for(let j=0;j<10;j++){
-      const a=(j-4.5)*.1;
-      k.radial(a,5.16,.32,.47,.13,.95,iron);
-      k.radial(a,5.31,.42,.31,.08,.24,j%3?white:silk[i],true);
-      k.radial(a,1.39,.43,.14,.33,2.21,coal);
-    }
-    k.box(0,.37,3.29,2.3,.24,2.14,steel);k.box(0,.53,3.29,2.11,.12,1.99,coal);
-    for(let j=0;j<4;j++)k.box(0,.61,2.64+j*.41,1.69,.12,.19,silk[i],true);
-    for(const s of [-1,1])k.radial(s*.45,3,.31,.12,.1,5,warm,true);
-    k.finish();return {at,blade};
-  });
-  return (t:number)=>{
-    for(const {at,blade} of sectors){
-      const lift=land(t-at,.14),slide=ramp(at,at+.54,t);
-      blade.visible=slide<1;
-      blade.position.set(0,deck-.135+1.72*lift-2.94*slide,6.42*slide);
-      blade.scale.set(1-slide,.5,1-slide);
-    }
-  };
-}
 
 // A conical sheet, open at the bottom. Its throat expands to disclose the
 // travelling block wave; bands on the sheet share its angular phase.
 function whirlpool(world:T.Group){
-  const u={clock:{value:0},spin:{value:0},beat:{value:0},bore:{value:0},
+  const u={clock:{value:0},spin:{value:0},beat:{value:0},bore:{value:0},dip:{value:0},
     dyes:{value:silk.map(hex=>new T.Color(hex))}};
   const geo=new T.PlaneGeometry(1,1,192,86);
   const mat=new T.ShaderMaterial({uniforms:u,side:T.DoubleSide,
-    vertexShader:`uniform float clock,beat,bore;varying vec2 v;
+    vertexShader:`uniform float clock,beat,bore,dip;varying vec2 v;
     void main(){v=uv;float a=uv.x*6.2831853,t=uv.y;
-      float amp=sin(3.14159*t)*(1.-bore*.79);
-      float r=mix(.46+5.59*bore,6.22,t)+amp*.105*sin(a*6.-clock*3.+t*11.);
+      float amp=sin(3.14159*t)*(1.-bore*.79)*(1.-dip*smoothstep(.51,.9,t));
+      float r=mix(.46+5.59*bore,6.22-.39*dip,t)+amp*.105*sin(a*6.-clock*3.+t*11.);
       float y=mix(mix(-2.92,4.8,bore),5.71,pow(t,.42));
       y+=amp*(.19*sin(6.*a+clock*4.-t*12.)+.157*sin(19.*t-clock*8.)+beat*.31);
       gl_Position=projectionMatrix*modelViewMatrix*vec4(sin(a)*r,y,cos(a)*r,1.);}`,
@@ -74,12 +44,15 @@ function whirlpool(world:T.Group){
     const spin=(t-137)*.152+drive*.019;
     const bore=.47*ramp(139.46,140.45,t)+.53*ramp(140.65,142.64,t)-.41*ramp(145.52,147.44,t)+.41*ramp(147.7,148.65,t);
     u.clock.value=t;u.beat.value=kick;u.spin.value=spin;u.bore.value=bore;
-    chips.visible=funnel.visible=t>134.9&&t<149.24&&bore<.998;
+    // The ink rises to the lip only after the last nose clears its track.
+    const dip=u.dip.value=1-ramp(137.055,137.5,t);
+    chips.position.y=funnel.position.y=-2.39*dip;
+    chips.visible=funnel.visible=t>134.43&&t<149.24&&bore<.998;
     if(!chips.visible)return;
     for(let j=0;j<chips.count;j++){
       const v=mod(hash2(j,4)-t*(.16+.17*hash2(j,7))-.036*drive,1);
       const a=(hash2(j,9)-spin-.685*(1-v)**1.52)*tau;
-      const r=lerp(.46+5.59*bore,6.22,v),h=lerp(lerp(-2.92,4.8,bore),5.71,v**.42);
+      const r=lerp(.46+5.59*bore,6.22-.39*dip,v),h=lerp(lerp(-2.92,4.8,bore),5.71,v**.42);
       const size=(j%5?.047:.18)*sin(PI*v)*(1-bore);
       obj.position.set(sin(a)*r,h+.24+.54*hash2(j,3),cos(a)*r);
       obj.rotation.set(v*5,a,hash2(j,2)+t*1.5);obj.scale.set(size,size,size*(j%5?4:1));
@@ -169,7 +142,7 @@ function lattice(world:T.Group){
 export function core(world:T.Group){
   const crown=new T.Group();world.add(crown);
   crown.scale.set(mouthRadius/6,1,mouthRadius/6);
-  const hatch=shutters(crown),vortex=whirlpool(crown),pour=streams(world),field=lattice(world);
+  const hatch=shutters(world),vortex=whirlpool(crown),pour=streams(world),field=lattice(world);
   return (t:number,r:ReturnType<typeof rhythm>)=>{
     hatch(t);vortex(t,r.drive,r.kick);
     pour(t,r.drive,r.kick);

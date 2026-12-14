@@ -9,6 +9,7 @@ import { A } from '../../src/data';
 import { pigment } from '../../src/colourLoss';
 import { W, H } from '../../src/util';
 import { U } from '../../src/scenes3';
+import { releases } from '../../src/reactor/hatch';
 
 // Clearance guides only. Keep the two camera passages open; no animated props.
 function layout() {
@@ -60,7 +61,7 @@ function layout() {
 
 export async function capture() {
   const fps = 30, frame = t => Math.round(t * fps) + 1;
-  const views = [93.2, 128.31, 129.91, 132.345, 134.87, 136.38, 137.55].map(frame);
+  const views = [93.2, 128.31, 129.91, 132.345, 134.12, 134.53, 134.87, 136.01, 136.38, 137.15, 137.55].map(frame);
   const clips = [
     ['hall', U.hall, U.gate], ['reactor', U.reactor - .20, U.reprise], ['proof', 154.85, 158.5],
   ].map(([name, from, to]) => ({ name, from, to, samples: [] }));
@@ -105,8 +106,9 @@ export async function capture() {
   });
   const kicks = A.onsets.kick.filter(([t,v]) => t >= 133.8 && t <= 137.2 && v >= .43)
     .map(([t, strength]) => ({ t, frame: frame(t), strength }));
+  const unlocks = releases.map((t,i) => ({ sector: i+1, t, frame: frame(t) })).sort((a,b) => a.t - b.t);
   const shots = { fps, resolution: [W,H], frame1Seconds: 0, axes: 'Blender Z up (x,-z,y); GLB is standard Y up',
     camera: 'world space, quaternion WXYZ, vertical FOV degrees, square pixels',
-    clipPlanes: [camera.near, camera.far], inkOrder: 'ROYGBV', views, kicks, clips };
+    clipPlanes: [camera.near, camera.far], inkOrder: 'ROYGBV', views, kicks, unlocks, clips };
   return { guide, shots };
 }

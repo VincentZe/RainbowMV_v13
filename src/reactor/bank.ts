@@ -135,7 +135,7 @@ function wallSocket(k:ReturnType<typeof kit>,a:number,side:number){
 
 // Stagger the doglegs in small families so the runs read as installed
 // pipework, not independent noise. The upper end stops under the grating.
-function wallRuns(k:ReturnType<typeof kit>,route:Route){
+function wallRuns(k:ReturnType<typeof kit>,route:Route,pipe:Pipe){
   for(let i=0;i<36;i++){
     const a=(i+.44)*tau/36,n=3+Math.floor(hash2(i,71)*3);
     const turn=-22+19*hash2(i,72),bend=(i%2?1:-1)*(.78+hash2(i,73)*1.44);
@@ -160,15 +160,16 @@ function wallRuns(k:ReturnType<typeof kit>,route:Route){
       const b=a+side*(j-2)*.035,r=8.13+.22*hash2(i,j+14);
       const h=-1.8+j*.31+hash2(i,7),offset=side*(.65+.23*hash2(i,22));
       const thick=j===0?.15:.072+.042*hash2(i,j+8);
-      route([polar(b,mouthRadius+.66,4.64),polar(b,mouthRadius+.66,3.19),
+      const line=[polar(b,mouthRadius+.66,3.54),polar(b,mouthRadius+.66,3.19),
         polar(b,mouthRadius+.15,2.59),polar(b,r,1.05),polar(b,r,h+.55),
         polar(b,r,h,offset*.41),polar(b,r,h-.4,offset),polar(b,r,-7.61+j*.12,offset),
-        polar(b,r,-8.09+j*.1,offset*.48),polar(b,r,-8.53,0),polar(b,r,-9.84),...connect(j,thick,r)],
-        thick,[steel,iron,'#ac7351',ceramic,steel][j]);
+        polar(b,r,-8.09+j*.1,offset*.48),polar(b,r,-8.53,0),polar(b,r,-9.84),...connect(j,thick,r)];
+      if(j===2)pipe(line.reverse(),thick,silk[i],side*.45,true);
+      else route(line,thick,[steel,iron,coal,ceramic,steel][j]);
       if(j===2){
         for(const y of [-2.38,-6.81])k.box(...polar(b,r+.17,y,offset),1.6,.18,.16,iron,false,b);
-        k.radial(b,mouthRadius+.85,3.7,2.03,.18,.23,steel);
-        k.radial(b,mouthRadius+.98,3.69,1.02,.069,.06,ice,true);
+        k.radial(b,mouthRadius+.85,3.52,2.03,.18,.23,steel);
+        k.radial(b,mouthRadius+.98,3.51,1.02,.069,.06,ice,true);
       }
     }
   }
@@ -300,6 +301,6 @@ export function tankBank(world:T.Scene,pipe:Pipe){
     reservoir(world,i);looms(i,k,cable.route,pipe);
   }
   const engage=locks(world,k,cable.route);
-  galleries(k);wallRuns(k,cable.route);cable.finish();k.finish();
+  galleries(k);wallRuns(k,cable.route,pipe);cable.finish();k.finish();
   return engage;
 }

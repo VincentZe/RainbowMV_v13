@@ -32,6 +32,9 @@ export function kit(parent:T.Object3D){
   function cylinder(x:number,y:number,z:number,r:number,h:number,col:string,lit=false,rx=0,ry=0){
     put(rod,x,y,z,r,h,r,col,lit,ry,rx);
   }
+  function axle(x:number,y:number,z:number,r:number,w:number,col:string,lit=false){
+    put(rod,x,y,z,r,w,r,col,lit,0,0,PI/2);
+  }
   function drum(y:number,r:number,h:number,col:string,lit=false){put(sleeve,0,y,0,r,h,r,col,lit);}
   function dome(x:number,y:number,z:number,r:number,h:number,col:string){put(cap,x,y,z,r,h,r,col,false);}
   function finish(){
@@ -42,7 +45,7 @@ export function kit(parent:T.Object3D){
     }
     batches.clear();
   }
-  return {box,radial,cylinder,drum,dome,finish};
+  return {box,radial,cylinder,axle,drum,dome,finish};
 }
 
 export function plate(parent:T.Object3D,word:string,w:number,h:number,col:string,bg=coal){
@@ -56,29 +59,38 @@ export function plate(parent:T.Object3D,word:string,w:number,h:number,col:string
 type Point=[number,number,number];
 // Coloured sight glasses carry a chain of glints along arc length, not Z.
 export function pipework(world:T.Object3D){
-  const clock={value:0},pulse={value:0};
+  const clock={value:0},pulse={value:0},signal={value:0};
   const metal=new T.MeshPhongMaterial({color:steel,specular:0xb0dee6,shininess:47});
-  function pipe(points:Point[],r:number,colour?:string,phase=0){
+  function pipe(points:Point[],r:number,colour?:string,phase=0,riser=false){
     const path=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)));
     const tube=new T.TubeGeometry(path,Math.max(48,points.length*10),r,12,false);
-    const mat=colour?new T.ShaderMaterial({uniforms:{clock,pulse,phase:{value:phase},
+    const mat=colour?new T.ShaderMaterial({uniforms:{clock,pulse,signal,riser:{value:riser},phase:{value:phase},
       dye:{value:new T.Color(colour)},count:{value:Math.max(3,path.getLength()/3.6)}},
       vertexShader:`varying vec2 v;varying vec3 n;void main(){v=uv;n=normalMatrix*normal;
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-      fragmentShader:`uniform float clock,pulse,phase,count;uniform vec3 dye;varying vec2 v;varying vec3 n;
+      fragmentShader:`uniform float clock,pulse,phase,count,signal;uniform bool riser;uniform vec3 dye;varying vec2 v;varying vec3 n;
         void main(){float u=fract(v.x*count-clock+phase);
           float head=smoothstep(.79,.99,u);float shine=pow(max(0.,dot(normalize(n),vec3(-.3,.65,.7))),14.);
           vec3 c=dye*(.4+.68*abs(n.z)+.32*pulse)+vec3(.9)*head+shine*.33;
+          if(riser){
+            float wave=signal-v.x-.055*phase;
+            float wake=smoothstep(-.035,0.,wave)*(1.-smoothstep(.05,.61,wave));
+            c=dye*(.095+wake*2.)+vec3(1.2)*exp(-abs(wave)*45.)+.29*shine;
+          }
           gl_FragColor=vec4(c,1.);
           #include <colorspace_fragment>
         }`}):metal;
     world.add(new T.Mesh(tube,mat));
   }
-  return {pipe,update(t:number,drive:number,kick:number){clock.value=t*1.72+drive*.21;pulse.value=kick;}};
+  return {pipe,update(t:number,drive:number,kick:number){
+    clock.value=t*1.72+drive*.21;pulse.value=kick;signal.value=(t-132.345)/1.47;
+  }};
 }
 export type Pipe=ReturnType<typeof pipework>['pipe'];
 
 // Reload cassettes along the approach. Local zero is the top of the apron.
+export function feedX(i:number){return (i<3?-1:1)*(25+7*(Math.abs(i-2.5)-.5))/scale;}
+
 export function bufferHall(world:T.Object3D,pipe:Pipe){
   const parent=new T.Group();world.add(parent);parent.position.y=deck;
   const {box,finish}=kit(parent);
@@ -123,7 +135,7 @@ export function bufferHall(world:T.Object3D,pipe:Pipe){
     box(0,.04,z,10.5,.08,.24,coal);
   }
   for(let i=0;i<6;i++){
-    const s=i<3?-1:1,j=Math.abs(i-2.5)-.5,x=s*(25+7*j)/scale,y=deck+3.3/scale;
+    const j=Math.abs(i-2.5)-.5,x=feedX(i),y=deck+3.3/scale;
     pipe([[x,y,92],[x,y,61],[x,y,31],[x,y,grateOuter+3.18],[x*.93,y,grateInner+2.24],
       [x*.82,y,grateInner-.08],[x*.81,deck-.7,grateInner-.49]],3.1/scale,silk[i],j*.17);
   }
@@ -132,7 +144,7 @@ export function bufferHall(world:T.Object3D,pipe:Pipe){
 
 export function containment(world:T.Scene){
   const {drum,radial,cylinder,finish}=kit(world);
-  cylinder(0,-37,0,42,.55,coal);cylinder(0,30,0,42,.57,iron);
+  cylinder(0,-37,0,42,.55,coal);cylinder(0,37.5,0,42,.57,iron);
   for(const y of [-32,-23,-15,-9.7,4.6,21,26.2]){
     drum(y,33,1.4,iron);drum(y+.68,32.94,.085,ice,true);
     drum(y-.69,32.91,.11,steel);
@@ -146,8 +158,7 @@ export function containment(world:T.Scene){
       radial(a,32,y,1.06,1.17,1,iron);
       radial(a,31.44,y,.82,.17,.22,(i+j)%5?ice:warm,true);
     }
-    radial(a,22.5,28.6,.64,1.65,23,steel);
-    radial(a,21.5,27.7,.18,.15,14,i%4?white:warm,true);
+    radial(a,23,29.66,4.85,.31,23.2,coal);
     radial(a,20,-36.6,.23,.09,24,steel);
   }
   finish();
@@ -162,7 +173,10 @@ export function vessel(parent:T.Group){
   const liner=new T.Mesh(new T.CylinderGeometry(top,foot,rise,128,1,true),
     new T.MeshPhongMaterial({color:iron,side:T.DoubleSide}));
   liner.position.y=2.39;parent.add(liner);
-  drum(4.82,top,2.46,coal);
+  // A dark slot between the upper lintel and the lower support ring receives
+  // the three tiers of rigid shutter plates, below the grating stringers.
+  drum(5.57,top,.96,coal);drum(5.13,top-.04,.085,steel);
+  drum(3.44,top,.42,iron);drum(3.58,top-.04,.06,warm,true);
   for(let j=0;j<6;j++){
     const u=(j+.5)/6;
     drum(1.145+rise*u,foot+(top-foot)*u-.05,.065,j%3?steel:ice,j%3===0);
@@ -182,7 +196,7 @@ export function vessel(parent:T.Group){
     radial(a,7.68,.76,.73,.24,.05,coal);
     rib(a,.57,.93,Math.hypot(top-foot,rise),.47,iron);
     rib(a,1.03,.63,1.6,.07,j%4===0?warm:steel,j%4===0);
-    radial(a,mouthRadius+.52,4.69,1.33,2.12,.81,steel);
+    radial(a,mouthRadius+.52,3.27,1.33,.68,.81,steel);
   }
   for(let j=0;j<16;j++){
     const a=j*tau/16;
@@ -230,8 +244,8 @@ export function vessel(parent:T.Group){
   const ring=new T.Group(),ticks=kit(ring);parent.add(ring);
   for(let j=0;j<96;j++){
     const a=j*tau/96;
-    ticks.radial(a,grateInner-.73,4.65,.62,.76,.38,j%8?iron:ceramic);
-    ticks.radial(a,grateInner-.52,4.69,.42,j%4?.14:.48,.08,j%4?white:warm,true);
+    ticks.radial(a,grateInner-.73,3.31,.62,.65,.38,j%8?iron:ceramic);
+    ticks.radial(a,grateInner-.52,3.34,.42,j%4?.14:.48,.08,j%4?white:warm,true);
   }
   ticks.finish();
   return {ring,readout};
