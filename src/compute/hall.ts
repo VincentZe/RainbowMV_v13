@@ -1,14 +1,13 @@
 import * as T from 'three';
 import { black, copper, machining, nickel, node, oxide, steel } from '../machining';
 import { ramp, silk } from '../sugar/design';
-import { hash2 } from '../util';
 import { ice, gold } from './package';
 import { slot, travel, vents } from './tray';
 
 const sides=[-1,1],pitch=12.38;
 
 // The foreground rack has an actual empty slot. The other drawers travel
-// independently, with shorter excursions close to the occupied centre line.
+// independently, with longer excursions close to the occupied centre line.
 function cabinet(world:T.Group){
   const rack=node(world,0,travel,0),rails=machining(rack),loom=node(rack),c=machining(loom);
   for(const s of sides){
@@ -22,16 +21,16 @@ function cabinet(world:T.Group){
     rails.block(0,-7.432,.48+18.14*s,11.62,.065,.318,steel);
     for(let k=-5;k<=5;k++){
       const z=k*3.08+.48;
-      rails.block(6.1*s,0,z,.18,13.22,2.92,oxide);
-      rails.block(6.22*s,0,z,.12,12.77,2.64,'#202c40');
-      for(let a=0;a<8;a++)rails.block(6.31*s,a*.46-5.44,z,.13,.24,1.66,black);
-      rails.block(6.31*s,5.65,z,.1,.21,1.42,k%3?steel:copper);
+      rails.block(6.025*s,0,z,.12,13.22,2.92,oxide);
+      rails.block(6.103*s,0,z,.062,12.77,2.64,'#202c40');
+      for(let a=0;a<8;a++)rails.block(6.142*s,a*.46-5.44,z,.042,.24,1.66,black);
+      rails.block(6.142*s,5.65,z,.042,.21,1.42,k%3?steel:copper);
     }
     rails.rod(s*5.27,5.5,.486,.185,35.66,copper);
     for(let i=-11;i<=11;i++){
       const z=i*slot;
       rails.block(s*5.17,0,z+.135,.163,14.112,.29,steel);
-      rails.block(s*5.157,-7.17,z+.78,.26,.38,.72,black);
+      rails.block(s*5.248,-7.17,z+.78,.114,.38,.72,black);
       rails.bolt(s*5.67,-7.28,z+.518,.089);
       for(let j=0;j<2;j++){
         const x=s*(3.103+.654*j),h=z+.62;
@@ -41,8 +40,8 @@ function cabinet(world:T.Group){
       }
     }
   }
-  rails.block(0,7.11,.48,11.4,.41,35.4,black);
-  for(let j=-5;j<=5;j++)rails.block(j*.866,6.85,.48,.17,.18,35.22,steel);
+  rails.block(0,7.39,.48,11.4,.29,35.4,black);
+  for(let j=-5;j<=5;j++)rails.block(j*.866,7.19,.48,.17,.104,35.22,steel);
   rails.finish();c.finish();
   const face=new T.MeshBasicMaterial({map:vents(),color:0xa8a4ac});
   const geo=new T.PlaneGeometry(9.971,1.196);
@@ -59,8 +58,11 @@ function cabinet(world:T.Group){
     }
     b.finish();
     const panel=new T.Mesh(geo,face);panel.rotation.x=Math.PI/2;panel.position.set(0,-7.095,.476);drawer.add(panel);
-    const finish=213.024+1.54*(11-Math.abs(i))/10+(i<0?.105:0);
-    drawers.push({drawer,finish,reach:5.6+8*hash2(i,4)});
+    // Keep the last third of each chassis captive in its own rails. The
+    // upper and lower waves meet at the empty slot just before insertion.
+    const rank=(11-Math.abs(i))/10;
+    const finish=213.14+1.39*rank+(i<0?.105:0);
+    drawers.push({drawer,finish,reach:4.3+5.6*rank});
   }
   const lights=Array.from({length:12},(_,i)=>{
     const lamps=node(rack),b=machining(lamps);
@@ -72,16 +74,15 @@ function cabinet(world:T.Group){
     b.finish();return lamps;
   });
   return (t:number)=>{
-    rack.visible=t>=212.258;if(!rack.visible)return;
-    const approach=1-ramp(212.258,213.024,t);
-    rack.position.y=travel+318*approach**3+11*approach;
+    // The entire loaded carrier approaches along the clear aisle. None of
+    // the trays change thickness or switch on while the lens is on them.
+    const approach=1-ramp(211.73,213.31,t);
+    rack.position.y=travel+82*approach**2+9*approach;
     for(const {drawer,finish,reach} of drawers){
-      const slide=ramp(finish-.65,finish,t);
-      drawer.visible=slide>0;
-      drawer.position.y=-reach*(1-slide);
-      drawer.scale.z=ramp(0,.09,slide);
+      const seat=ramp(finish-.71,finish,t);
+      drawer.position.y=-reach*(1-seat);
     }
-    const plug=ramp(215.335,215.866,t);
+    const plug=ramp(215.407,215.866,t);
     loom.visible=plug>0;loom.scale.y=plug;loom.position.y=-7.1*(1-plug);
     lights.forEach((g,i)=>g.visible=t>=215.335+i*.055);
   };
@@ -98,7 +99,7 @@ function rows(room:T.Group,clock:{value:number}){
         vec2 cell=v*vec2(1.,23.);float i=floor(cell.y),j=floor(-p.y/12.38+.6);
         vec2 f=vec2(v.x,fract(cell.y));
         float seed=fract(sin(23.*i+14.2*j+sign(p.x))*562.1);
-        float phase=clock-216.08-.164*j-.017*abs(i-11.);
+        float phase=clock-216.08-.156*abs(j)-.017*abs(i-11.);
         float on=smoothstep(0.,.21,phase);
         float band=1.-smoothstep(.34,.46,abs(f.y-.5));
         vec3 base=texture2D(face,vec2(f.x,(f.y-.5)*1.24+.5)).rgb;
@@ -117,11 +118,11 @@ function rows(room:T.Group,clock:{value:number}){
         #include <colorspace_fragment>
       }`});
   const geometry=new T.PlaneGeometry(10.16,slot*23);
-  const bays:{rack:T.Group,j:number,s:number}[]=[];
   for(const s of sides)for(let j=-12;j<=10;j++){
     if(j===-1&&s===1)continue; // the turntable fills this bay
     const rack=node(room),m=machining(rack);
     rack.rotation.z=-s*Math.PI/2;
+    rack.position.set(s*19.72,travel-(j+1)*pitch,0);
     const screen=new T.Mesh(geometry,facade);screen.rotation.x=Math.PI/2;screen.position.set(0,-7.122,.479);rack.add(screen);
     m.block(0,0,.482,11.97,14.22,36.92,black);
     for(const a of sides){
@@ -137,19 +138,12 @@ function rows(room:T.Group,clock:{value:number}){
           [5.449*a,-7.721,z-1.43]],.079,oxide);
       }
     }
-    m.finish();bays.push({rack,j,s});
+    m.finish();
   }
-  return (t:number)=>{
-    for(const {rack,j,s} of bays){
-      const start=215.66+Math.max(0,j)*.16,u=ramp(start,start+.68,t);
-      rack.visible=u>0;
-      rack.position.set(s*(19.72+27*(1-u)),travel-(j+1)*pitch,0);
-    }
-  };
 }
 const graphite='#38435b';
 function aisle(room:T.Group,clock:{value:number}){
-  const floor=new T.Mesh(new T.PlaneGeometry(61,794),new T.ShaderMaterial({uniforms:{clock},
+  const floor=new T.Mesh(new T.PlaneGeometry(61,752),new T.ShaderMaterial({uniforms:{clock},
     vertexShader:`varying vec3 p;void main(){vec4 w=modelMatrix*vec4(position,1.);p=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
     fragmentShader:`varying vec3 p;uniform float clock;
       void main(){
@@ -157,17 +151,24 @@ function aisle(room:T.Group,clock:{value:number}){
         float tile=fract(16.5*sin(dot(floor(grid),vec2(11.67,31.7))));
         float x=abs(p.x),seam=smoothstep(.486,.5,max(q.x,q.y));
         vec3 eye=normalize(cameraPosition-p);
-        float power=smoothstep(215.72,216.31,clock+p.y*.017);
+        float power=smoothstep(215.72,216.31,clock-abs(p.y)*.017);
         float streak=.4+.6*abs(sin(p.y*.61+sin(p.y*2.47)));
         vec3 col=vec3(.016,.026,.052)*(.54+.4*tile)*(1.-.77*seam);
         col+=vec3(.35,.65,1.)*power*(.23*exp(-abs(x-9.76)*1.3)+.15*exp(-abs(x-3.7)*1.7)*streak);
         col+=vec3(.36,.67,1.)*power*exp(-abs(x-9.86)*21.);
         col+=vec3(.031,.078,.13)*power*(1.-eye.z)*(.3+streak);
+        // Match the ink of the cella and carry its two inlaid lines
+        // back through the last four banks of cabinets.
+        float join=smoothstep(-128.,-78.,p.y);
+        vec3 edge=p.x<0.?vec3(1.,.123,.03):vec3(.011,.68,.46);
+        vec3 stone=vec3(.00243,.00478,.00914)+.064*seam;
+        stone+=edge*(1.-smoothstep(.07,.12,abs(x-9.857)));
+        col=mix(stone,col,join);
         col=mix(col,vec3(.023,.068,.133),smoothstep(125.,535.,p.y));
-        gl_FragColor=vec4(col*smoothstep(215.34,216.3,clock),1.);
+        gl_FragColor=vec4(col*mix(.52,1.,smoothstep(215.34,216.3,clock)),1.);
         #include <colorspace_fragment>
       }`}));
-  floor.position.set(0,227,-18.164);room.add(floor);
+  floor.position.set(0,248,-18.164);room.add(floor);
   const ceiling=node(room),m=machining(ceiling);
   // At the vanishing point the visible detail is below a pixel. Continue
   // just the rails and lamps to the fog horizon, with no head wall.
@@ -192,15 +193,26 @@ function aisle(room:T.Group,clock:{value:number}){
     bank.position.set(s*12.53,377,1.9);room.add(bank);
   }
   const roof=new T.Mesh(new T.PlaneGeometry(26,440),far);
-  roof.position.set(0,387,21.4);room.add(roof);
+  roof.position.set(0,386,21.4);room.add(roof);
   const haze=new T.Mesh(new T.PlaneGeometry(26,41),new T.MeshBasicMaterial({color:new T.Color(.023,.068,.133),fog:false}));
   haze.rotation.x=Math.PI/2;haze.position.set(0,596,1.9);room.add(haze);
-  m.block(0,13,25.17,61,310,1.26,black);
+  // A receiving cradle in the one vacant bay, behind the swept volume
+  // of the turning rack. The side guides line up with the slide below.
+  m.block(27.8,travel,.48,.66,pitch,36.89,black);
+  for(const sign of sides){
+    m.block(27.34,travel+sign*4.87,.48,.43,1.64,36.42,steel);
+    m.block(27.08,travel+sign*4.86,.48,.13,.21,35.72,'#4898aa',0,true);
+    for(let i=-5;i<=5;i++){
+      m.block(27.27,travel+sign*1.99,.48+i*3.16,.24,3.86,3.02,oxide);
+      m.block(27.12,travel+sign*1.99,.48+i*3.16,.085,2.99,.093,i%4?steel:copper);
+    }
+  }
+  m.block(0,20,25.17,61,296,1.26,black);
   for(const s of sides){
-    m.block(s*10.83,13,20.18,1.24,310,2.8,oxide);
-    m.block(s*10.83,13,18.712,.261,310,.08,'#8092ce',0,true);
-    for(let i=0;i<6;i++)m.rod((4.83+i*.683)*s,13,22.72,.26,310,i===2?copper:steel,'y');
-    m.block(3.537*s,13,21.69,1.06,310,.83,steel);
+    m.block(s*10.83,20,20.18,1.24,296,2.8,oxide);
+    m.block(s*10.83,20,18.712,.261,296,.08,'#8092ce',0,true);
+    for(let i=0;i<6;i++)m.rod((4.83+i*.683)*s,20,22.72,.26,296,i===2?copper:steel,'y');
+    m.block(3.537*s,20,21.69,1.06,296,.83,steel);
     for(let i=-12;i<=10;i++){
       const y=travel-(i+1)*pitch;
       m.block(3.537*s,y,21.23,.68,11.64,.148,ice,0,true);
@@ -208,23 +220,23 @@ function aisle(room:T.Group,clock:{value:number}){
       m.block(12*s,y,21.46,2.3,.65,5.9,oxide);
     }
   }
-  for(let i=0;i<6;i++)m.rod((i-2.5)*.38,13,21.77,.095,310,silk[i],'y',true);
-  m.finish();return ceiling;
+  for(let i=0;i<6;i++)m.rod((i-2.5)*.38,20,21.77,.095,296,silk[i],'y',true);
+  m.finish();
 }
 
 // The tray stays parented to the rack as the entire carriage turns and
 // slides into the one open bay. No cut from a frontal rack to a corridor.
 export function hall(world:T.Group,carriage:T.Group){
   const room=node(world),clock={value:0};
-  const stack=cabinet(carriage),unfold=rows(room,clock),ceiling=aisle(room,clock);
+  const stack=cabinet(carriage);
+  rows(room,clock);aisle(room,clock);
   return (t:number)=>{
     stack(t);
-    const spin=-Math.PI*.5*ramp(215.91,217.09,t),slide=ramp(216.14,217.48,t);
+    // Turn in the aisle first. The far corners must clear the neighbouring
+    // uprights before the carriage can travel sideways into the opening.
+    const spin=-Math.PI*.5*ramp(215.78,216.76,t),slide=ramp(216.64,217.51,t);
     carriage.rotation.z=spin;
     carriage.position.set(19.72*slide+travel*Math.sin(spin),travel*(1-Math.cos(spin)),0);
-    room.visible=t>=215.34;
-    if(!room.visible)return;
-    clock.value=t;unfold(t);
-    ceiling.position.z=34*(1-ramp(215.335,216.865,t));
+    clock.value=t;
   };
 }

@@ -4,7 +4,7 @@ import { hash2 } from '../util';
 import { aspect, handover, silicon } from '../lithography/silicon';
 import { ramp } from '../sugar/design';
 
-export const gold='#daad6c',pcb='#083d39',ice='#abddff';
+export const gold='#daad6c',pcb='#08152a',ice='#abddff';
 export const chipX=-2.22,chipY=1.32,chipZ=.53;
 const sides=[-1,1];
 
@@ -14,11 +14,11 @@ let boardFinish:T.MeshPhongMaterial;
 export function board(parent:T.Group,w:number,h:number){
   if(!boardFinish){
     const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=1536;
-    const c=canvas.getContext('2d')!;c.fillStyle='#073431';c.fillRect(0,0,1024,1536);
+    const c=canvas.getContext('2d')!;c.fillStyle='#081831';c.fillRect(0,0,1024,1536);
     for(let i=0;i<50;i++){
       const x=hash2(i,2)*1024,y=hash2(i,7)*1536,s=i%2?1:-1;
       const d=50+120*hash2(i,33),span=87+320*hash2(i,22);
-      c.strokeStyle=i%5?'#226140':'#947344';c.lineWidth=1.6;
+      c.strokeStyle=i%5?'#23518b':'#675537';c.lineWidth=1.6;
       for(let j=0;j<12;j++){
         const u=x+j*5,v=y-j*2;
         c.beginPath();c.moveTo(u,v);c.lineTo(u,v+span*s);c.lineTo(u+d,v+(span+d)*s);c.lineTo(u+d,v+(span+d+130)*s);c.stroke();
@@ -28,13 +28,13 @@ export function board(parent:T.Group,w:number,h:number){
     for(let j=0;j<12;j++)for(let i=0;i<8;i++){
       const x=8+128*i,y=14+128*j;
       if(hash2(j,i)>.48){
-        c.strokeStyle='#a6a98c';c.strokeRect(x,y,94,81);
-        c.fillStyle='#d7c28a';c.font='bold 10px monospace';c.fillText(`R${j*8+i}`,x+3,y+11);
+        c.strokeStyle='#91abca';c.strokeRect(x,y,94,81);
+        c.fillStyle='#b7c9df';c.font='bold 10px monospace';c.fillText(`R${j*8+i}`,x+3,y+11);
         for(let k=0;k<12;k++)for(let n=0;n<8;n++)c.fillRect(x+6+k*7,y+16+n*8,3,4);
       }
     }
     const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=8;
-    boardFinish=new T.MeshPhongMaterial({map,shininess:50,specular:0x424b4d});
+    boardFinish=new T.MeshPhongMaterial({map,shininess:50,specular:0x253555});
   }
   const face=new T.Mesh(new T.PlaneGeometry(w,h),boardFinish);parent.add(face);
   const b=machining(parent);b.block(0,0,-.046,w,h,.086,pcb);b.finish();

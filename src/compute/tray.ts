@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { aqua, black, castings, copper, machining, nickel, node, oxide, steel } from '../machining';
 import { ramp, silk } from '../sugar/design';
 import { board, chipX, chipY, gold, packages } from './package';
@@ -151,25 +152,93 @@ function populate(root:T.Group,s:number){
     lid.rotation.y=s*1.43*(1-ramp(210.43+i*.12,211.442+i*.211,t));
   };
 }
-export function server(world:T.Group){
-  const root=node(world);root.name='RF 013 / compute tray';
-  const fit=packages(root),seat=chassis(node(root)),blades=signs.map(s=>populate(root,s));
-  const spine=node(root),b=machining(spine);
+// Detachable optical harness. A pair of three-fibre looms from the front
+// cages fan out at the switch to four short links, each with its own ferrule.
+function harness(parent:T.Group){
+  const spine=node(parent),b=machining(spine),fibres:T.TubeGeometry[]=[];
+  const clock={value:0};
+  function fibre(i:number,points:number[][],r:number,start:number){
+    const curve=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)));
+    const tube=new T.TubeGeometry(curve,48,r,8),uv=tube.getAttribute('uv');
+    const rgb=new T.Color(silk[i]),colors=new Float32Array(uv.count*3),length=curve.getLength();
+    for(let j=0;j<uv.count;j++){
+      rgb.toArray(colors,j*3);
+      uv.setX(j,start+length*uv.getX(j));
+    }
+    tube.setAttribute('color',new T.BufferAttribute(colors,3));fibres.push(tube);
+  }
   b.block(0,-1.15,.862,9.25,.563,.375,graphite);
   b.block(0,-1.152,1.06,8.918,.29,.04,steel);
-  for(let j=0;j<6;j++){
-    const x=(j-2.5)*.126;
-    b.block(x,-.031,.94,.114,12.94,.212,oxide);b.block(x,-.031,1.052,.069,12.94,.031,silk[j],0,true);
-  }
-  for(let j=0;j<14;j++)b.block(0,j*.91-5.918,1.097,.921,.072,.064,steel);
+  b.block(0,-1.15,.965,1.58,1.15,.356,black);
+  b.block(0,-1.15,1.154,1.29,.91,.099,nickel);
+  b.block(0,-1.15,1.21,1.16,.79,.061,oxide);
+  for(let i=-5;i<=5;i++)b.block(i*.086,-1.15,1.246,.046,.52,.036,steel);
   for(const s of signs){
     b.block(s*4.55,-1.15,.883,.351,.872,.43,nickel);b.bolt(s*4.55,-1.15,1.111,.097);
     b.block(s*2.22,5.851,.618,4.049,.429,.765,oxide);
+    for(let j=0;j<7;j++)b.block(s*(1.06+j*.48),5.851,1.018,.36,.24,.04,steel);
+    // Recess the two input sockets behind the grille. Leave the centre
+    // channel clear under the crosspiece for the switch and its latch.
+    b.block(s*1.11,-6.135,.789,.73,.54,.381,graphite);
+    b.block(s*1.11,-5.928,.946,.58,.23,.213,nickel);
+    b.block(s*1.11,-5.774,.975,.47,.134,.14,black);
+    b.block(s*.318,-3.661,.634,.51,.284,.711,oxide);
+    for(const edge of [-1,1])b.block(s*.318+.232*edge,-3.661,1.05,.045,.125,.19,steel);
+    b.block(s*.318,-3.661,1.159,.52,.125,.068,steel);
+    for(const dir of signs){
+      b.block(s*.345,-1.15+dir*.599,1.064,.555,.185,.215,steel);
+      b.block(s*.345,-1.15+dir*.71,1.063,.498,.101,.166,black);
+    }
+    for(let j=0;j<3;j++){
+      const i=s<0?j:5-j,d=(1-j)*.122;
+      const x=s*(.318+d),tip=s*(1.11+d);
+      fibre(i,[[tip,-5.79,.97],[tip,-5.43,1.097],[tip-.13*s,-5.18+d,1.16],
+        [x+.125*s,-4.57+d,1.12],[x,-4.22,1.075],[x,-3.66,1.058],
+        [x,-2.63,1.19],[x,-1.84,1.067]],.052,0);
+      for(let k=0;k<2;k++){
+        const y=chipY+k*3,offset=d*.78,run=s*((k?.158:.415)+offset);
+        const path=[[s*(.337+offset),-.41,1.06],[run,.011,1.147]];
+        if(k)path.push([run,.86,1.054],[run,2.03,1.007],[run,2.82,1.158]);
+        path.push([run,y-.37,1.074],[run+s*.083,y-.093-offset,1.026],
+          [s*.645,y+.059-offset,.956],[s*.83,y+.067-offset,.82]);
+        fibre(i,path,.041,5.16);
+      }
+      b.block(s*(.34+d),-1.485,1.246,.078,.062,.026,silk[i],0,true);
+    }
+    for(const y of [chipY,chipY+3]){
+      b.block(s*.825,y+.06,.624,.29,.656,.54,black);
+      b.block(s*.824,y+.06,.86,.255,.524,.125,nickel);
+      b.block(s*.746,y+.06,.862,.154,.43,.107,graphite);
+      for(const end of signs)b.block(s*.83,y+.06+end*.292,.9,.142,.075,.061,gold);
+    }
   }
   b.finish();
+  const cable=new T.ShaderMaterial({vertexColors:true,uniforms:{clock},
+    vertexShader:`varying vec3 pigment;varying vec3 n;varying float run;
+      void main(){pigment=color;n=normalMatrix*normal;run=uv.x;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`uniform float clock;varying vec3 pigment;varying vec3 n;varying float run;
+      void main(){
+        float time=clock-212.245-run*.044;
+        float on=smoothstep(0.,.055,time);
+        float flash=on*exp(-19.*mod(max(0.,time),.766));
+        vec3 N=normalize(n);
+        float shine=pow(max(0.,dot(N,normalize(vec3(-.32,.77,.54)))),19.);
+        vec3 col=pigment*(.38+.62*max(N.y,0.))*(.43+on+flash*2.5);
+        gl_FragColor=vec4(col+.21*shine+.35*flash,1.);
+        #include <colorspace_fragment>
+      }`});
+  spine.add(new T.Mesh(mergeGeometries(fibres),cable));
   return (t:number)=>{
-    fit(t);seat(t);blades.forEach(fn=>fn(t));
+    clock.value=t;
     spine.visible=t>211.49;spine.position.z=15*(1-ramp(211.49,212.258,t));
+  };
+}
+export function server(world:T.Group){
+  const root=node(world);root.name='RF 013 / compute tray';
+  const fit=packages(root),seat=chassis(node(root)),blades=signs.map(s=>populate(root,s)),connect=harness(root);
+  return (t:number)=>{
+    fit(t);seat(t);blades.forEach(fn=>fn(t));connect(t);
     root.position.y=travel*ramp(214.68,215.335,t);
   };
 }

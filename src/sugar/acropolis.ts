@@ -65,21 +65,88 @@ class Drawing {
   }
 }
 
-function portico(parent:T.Object3D,n:number){
+// The return shot looks back down the machine aisle through the cella.
+// Work in the original elevation: y=109 is the top step, z=-434 the
+// junction with the last pair of cabinets. The earlier elevation is sealed.
+function sanctuary(parent:T.Object3D,d:Drawing){
+  d.box(0,102,-363,270,14,142,panel,shadow);
+  d.box(0,294,-371,271,28,128,ink,steel);
+  for(let i=0;i<12;i++){
+    const z=-15-36*i;
+    d.line([-95,109.25,z],[95,109.25,z],shadow);
+    for(const x of [-68,-21,21,68])d.line([x,109.25,z],[x,109.25,z-36],shadow);
+  }
+  const doors=[-1,1].map(s=>{
+    const accent=s<0?orange:mint;
+    // Stepped jambs, a clear opening between the pilasters and a coffered
+    // aisle. The floor inlays follow the same gauge as the server rails.
+    d.box(147*s,195,-141,207,172,56,ink,shadow);
+    d.box(s*110,194,-302,20,170,265,ink,steel);
+    d.box(s*47,190,-110,13,162,13,iron,ice);
+    d.box(s*42,190,-102,2.5,160,3,ivory,'');
+    d.box(s*50,190,-102,3,166,3,accent,'');
+    for(let j=0;j<5;j++){
+      const z=-182-55*j,x=s*(58+7*j);
+      d.drum(x,192,z,11,154,iron,ice,true,16);
+      for(const y of [119,264]){
+        d.box(x,y,z,30,13,30,panel,ivory);
+        d.drum(x,y+(y<190?9:-9),z,13,3,accent,'',true,16);
+      }
+      d.box(s*51,275,z,103,11,15,iron,ice);
+      d.box(s*28,269,z,47,2,5,ivory,'');
+      d.box(s*99,191,z,4,148,41,panel,steel);
+      for(let i=0;i<5;i++)d.box(s*96,193,z-14+7*i,1,118,1.5,i===2?accent:shadow,'');
+      d.box(x,109.5,z,33,.71,34,ink,steel);
+    }
+    for(let i=0;i<2;i++){
+      const x=s*(69-6*i),u=s*(26-5*i);
+      d.box(x,109.46,-327,1.4,.48,214,i?steel:accent,'');
+      d.face([[x-1,109.7,-220],[x+1,109.7,-220],[u+1,109.7,-166],[u-1,109.7,-166]],i?steel:accent);
+      d.box(u,109.46,-84,1.4,.48,164,i?steel:accent,'');
+    }
+    const hinge=new T.Group(),leaf=new Drawing();parent.add(hinge);
+    hinge.position.set(s*39,189,-110);
+    leaf.box(-s*19.5,0,0,39,158,4,panel,ivory);
+    leaf.box(-s*19.5,0,2.4,33,151,1,iron,steel);
+    for(const y of [-49,49]){
+      leaf.box(-s*19.5,y,3.4,26,43,1,panel,ice);
+      leaf.box(-s*19.5,y,4,13,13,1,ink,accent,PI/4);
+      leaf.drum(-s*19.5,y,5,3,2,ivory,'',false,8);
+    }
+    // Two half rosettes form one compass when the leaves meet.
+    for(let j=0;j<24;j++){
+      const at=(k:number,r:number):Point=>[-s*(39-r*sin(k*PI/24)),r*cos(k*PI/24),4.6];
+      leaf.face([at(j,18),at(j,25),at(j+1,25),at(j+1,18)],j%2?iron:ink,steel);
+      leaf.line(at(j,19),at(j,j%3?21:24),j%3?ivory:accent);
+      if(j%6===0)leaf.face([at(j,0),at(j,j%12?10:17),at(j+3,5)],ivory);
+      if(j%6===5)leaf.face([at(j,0),at(j-2,5),at(j+1,(j+1)%12?10:17)],accent);
+    }
+    leaf.add(hinge);return {s,hinge};
+  });
+  d.box(0,274,-107,118,13,22,iron,ivory);
+  d.box(0,266,-101,95,3,9,orange,'');
+  return (closed:number)=>{
+    for(const {s,hinge} of doors)hinge.rotation.y=-s*PI*.5*(1-closed);
+  };
+}
+
+function portico(parent:T.Object3D,n:number,open=false){
   const d=new Drawing(),half=39*(n-1),span=half+55;
-  d.box(0,188,-168,half*1.84,185,110,ink,shadow);
+  const close=open?sanctuary(parent,d):undefined;
+  if(!open)d.box(0,188,-168,half*1.84,185,110,ink,shadow);
   for(let i=0;i<n-1;i++){
     const x=(i+.5)*78-half;
+    if(open&&x===0)continue;
     d.box(x,197,-111,54,156,3,panel,shadow);
     d.face([[x-18,255,-107],[x+18,255,-107],[x+18,185,-107],[x,174,-107],[x-18,185,-107]],iron,steel);
     d.box(x,202,-105,9,9,2,i%2?mint:orange,'',PI/4);
   }
-  if(n===8){
+  if(n===8&&!open){
     d.drum(0,190,-95,43,22,ink,ice);d.ticks(0,190,-82,34,36,6,ice,orange);
     d.box(0,187,-84,61,11,8,ivory,'');
   }
   for(let i=0;i<n;i++){
-    const x=i*78-half;
+    const x=i*78-half+(open&&i===3?-13:open&&i===4?13:0);
     for(let j=0;j<4;j++){
       if(j&&i&&i!==n-1)continue;
       const z=-30-74*j;
@@ -116,7 +183,7 @@ function portico(parent:T.Object3D,n:number){
     d.face([pt(0,0),pt(8,-3.31),pt(j%2?20:31,0)],ivory);
     d.face([pt(0,0),pt(8,3.31),pt(j%2?20:31,0)],orange);
   }
-  d.add(parent);
+  d.add(parent);return close;
 }
 
 function motor(parent:T.Object3D,accent:string){
@@ -312,8 +379,8 @@ function vapour(world:T.Object3D){
   };
 }
 
-export function acropolis(world:T.Object3D){
-  const d=new Drawing(),grid=draftingGrid(world),drift=vapour(world);portico(world,8);
+export function acropolis(world:T.Object3D,open=false){
+  const d=new Drawing(),grid=draftingGrid(world),drift=vapour(world),close=portico(world,8,open);
   const sides=[-1,1].map(s=>{
     const wing=new T.Group();world.add(wing);portico(wing,4);
     wing.position.set(s*478,46,-116);wing.scale.setScalar(.64);
@@ -363,5 +430,5 @@ export function acropolis(world:T.Object3D){
     d.box(j*49,-595-h,-4,33,6,8,j%2?mint:orange,'');
     d.box(j*49,-610-h,-190,32,23,354,panel,steel);
   }
-  d.add(world);return {sides,grid,drift};
+  d.add(world);return {sides,grid,drift,close};
 }

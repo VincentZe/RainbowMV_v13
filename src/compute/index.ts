@@ -47,22 +47,24 @@ const shots=[
   [210.09,0,.45,.83,18.2,27,16,-.034,44],
   [211.16,0,-1.25,.52,21.51,39,-12,-.044,45],
   [212.258,0,-1.13,.56,23.36,42,-29,0,40],
-  [213.024,0,-1.14,.89,21.73,31,-39,.043,45],
-  [214.377,0,-2.92,1.19,18.14,9,-28,-.055,49],
+  [213.024,0,-1.14,.89,21.73,31,-29,.043,45],
+  [214.377,0,-2.92,1.19,18.14,10,-31,-.055,49],
   [214.756,0,-4.74,.62,14.72,6,-22,-.036,48],
   [215.335,0,8,.58,12.67,2,-8,0,45],
   [216.099,0,8,1.31,27.5,3,4,.047,53],
   [216.865,0,8,.6,48.32,-3.9,2,0,55],
   [217.639,0,8,1.6,69.2,-6.7,-1,-.045,58],
   [218.633,0,8,.71,113,-.8,0,.012,61],
-  // From here on the camera tracks the real aisle and its service landing.
-  [219.397,0,8,0,163,-1.27,0,.004,65],
-  [220.163,0,8,0,215,0,0,0,64],
-  [220.937,0,8,3.1,284,1.1,1.25,.021,60],
-  [221.931,0,8,26,359,3.7,2.1,.018,54],
-  [222.336,0,8,64,389,2.47,1.55,.009,51],
-  [223.05,0,8,87,399,0,0,0,47],
-  [224.76,0,8,87,404,0,0,0,46],
+  // Drop to the temple threshold, then let the columns pass either side
+  // before the pull accelerates to the matching white-city elevation.
+  [219.397,0,8,-3.75,157,-.9,0,.006,66],
+  [220.163,0,8,-6.8,190,-.26,0,0,67],
+  [220.533,0,8,-7.45,210,-.55,0,0,64],
+  [220.937,0,8,-6.83,249,-.94,.37,.007,59],
+  [221.931,0,8,-6.22,351,-1.15,1.39,.014,54],
+  [222.336,0,8,-6.76,386,-.52,.8,.007,51],
+  [223.05,0,8,-7.14,399,0,0,0,47],
+  [224.76,0,8,-7.14,404,0,0,0,46],
 ];
 function pose(cam:T.PerspectiveCamera,t:number){
   const i=Math.max(1,shots.findIndex(mark=>mark[0]>=t));
@@ -71,7 +73,7 @@ function pose(cam:T.PerspectiveCamera,t:number){
   const horizontal=distance*Math.cos(altitude);
   const x=at(1),y=at(2),z=at(3);
   cam.position.set(x+horizontal*Math.sin(azimuth),y-horizontal*Math.cos(azimuth),z+distance*Math.sin(altitude));
-  cam.lookAt(x,y,z);cam.rotateZ(at(7));cam.fov=at(8);cam.near=Math.max(.014,.009*distance);cam.updateProjectionMatrix();
+  cam.lookAt(x,y,z);cam.rotateZ(at(7));cam.fov=at(8);cam.near=Math.min(.29,Math.max(.014,.009*distance));cam.updateProjectionMatrix();
 }
 
 function build(){
@@ -86,7 +88,6 @@ function build(){
   const transfer=line(world),exterior=works(world);
   // Limit the shadow pass to the tabletop assembly. The key tracks the
   // changing shot scale, including the trays sliding into the rack.
-  key.castShadow=true;
   key.shadow.mapSize.set(1536,1536);key.shadow.normalBias=.004;key.shadow.bias=-.00016;
   world.traverse(obj=>{
     if(obj instanceof T.Mesh&&obj.material instanceof T.MeshPhongMaterial){
@@ -100,11 +101,12 @@ function build(){
     if(inside.visible){assemble(t);populate(t);}
     transfer(t);exterior(time);
     bg.set('#030510').lerp(night,ramp(216.42,217.88,time));
-    const rush=ramp(212.258,212.45,t)*(1-ramp(212.71,213.06,t));
-    fog.density=.012+.009*(rush-ramp(213.41,215.335,t)+ramp(215.65,219.29,t))-.006*ramp(215.28,216.81,time);
+    fog.density=.012+.009*(-ramp(213.41,215.335,t)+ramp(215.65,219.29,t))-.006*ramp(215.28,216.81,time);
     key.intensity=1.42+.36*kick-.82*ramp(215.335,216.9,t);
     const shadows=gl.shadowMap.enabled;
-    gl.shadowMap.enabled=t>=206.117&&t<215.66;
+    // Remove the light from the shadow list too. Otherwise a seek out
+    // of the assembly can reuse the last shadow texture on the racks.
+    key.castShadow=gl.shadowMap.enabled=t>=206.117&&t<215.66;
     if(gl.shadowMap.enabled){
       const size=6+8*ramp(206.88,208.43,t)+9*ramp(212.26,213.13,t);
       const light=key.shadow.camera;
