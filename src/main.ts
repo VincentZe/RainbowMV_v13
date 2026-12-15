@@ -1,3 +1,4 @@
+import { loadStudioType } from './studioDies';
 import { loadData } from './data';
 import { initPost, renderFrame } from './frame';
 import { petArrival } from './workspace';
@@ -20,7 +21,7 @@ const RENDER = params.has('render');
 declare global { interface Window { __mv: any } }
 
 async function boot() {
-  await loadData();
+  await Promise.all([loadData(),loadStudioType()]);
   await document.fonts.load('700 80px Bahnschrift');
   initPost();
 
@@ -102,7 +103,8 @@ async function boot() {
   const computePasses=[205.79,206.66,207.83,208.95,210.62,213.77,216.51,218.07,220.64,225.91,227.71].filter(at=>at>t);
   // Prime the wide-angle inlet and both layers of the entrance dissolve.
   if(t>=173&&t<186.44)opticalPasses.push(187.25,186.62,186.52);
-  const forgePasses=[97.28,98.93,100.12,100.4,102.53,104.43,105.32,106.216,106.293,108.31,109.84,111.45].filter(at=>at>t);
+  const gatePasses=[89.52,90.41].filter(at=>at>t);
+  const forgePasses=[97.28,98.93,100.12,100.4,102.53,104.43,105.32,106.216,106.293,108.42,109.84,111.45].filter(at=>at>t);
   let priming=false;
   let scratch:CanvasRenderingContext2D|null=null;
   function primeMachinery(){
@@ -111,9 +113,10 @@ async function boot() {
     const tower=towerPasses.length>0&&t<towerPasses[towerPasses.length-1];
     const beam=t>=173&&t<186.44&&warmups.length>0;
     const optics=t<186.44&&opticalPasses.length>0;
+    const locks=t<90.41&&gatePasses.length>0;
     const mill=t<112.3465&&forgePasses.length>0;
     const servers=t<227.71&&computePasses.length>0;
-    if(!tower&&!beam&&!optics&&!mill&&!servers){scratch=null;return;}
+    if(!tower&&!beam&&!optics&&!locks&&!mill&&!servers){scratch=null;return;}
     if(!scratch){
       const buffer=document.createElement('canvas');
       buffer.width=canvas.width;buffer.height=canvas.height;
@@ -121,6 +124,7 @@ async function boot() {
     }
     if(tower)production(scratch,towerPasses.shift()!);
     else if(beam)arena(scratch,warmups.shift()!);
+    else if(locks)renderFrame(scratch,gatePasses.shift()!);
     else if(mill)forge(scratch,forgePasses.shift()!);
     else if(optics)lithography(scratch,opticalPasses.shift()!);
     else renderFrame(scratch,computePasses.shift()!);

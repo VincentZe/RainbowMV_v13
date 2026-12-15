@@ -1,7 +1,8 @@
 import * as T from 'three';
 import { land } from '../rhythm';
 import { type } from '../spectrum';
-import { ramp, silk } from '../sugar/design';
+import { studioType } from '../studioType';
+import { ramp } from '../sugar/design';
 import { deck } from './approach';
 import { coal, ice, iron, kit, steel, warm, white } from './works';
 
@@ -14,12 +15,6 @@ function print(leaves:T.Group[],lift:boolean,[at,text,x,y,w,h,color=white]:Stamp
   canvas.width=Math.ceil(164*w);canvas.height=Math.ceil(164*h);
   const c=canvas.getContext('2d')!,cx=canvas.width/2,cy=canvas.height/2;
   type(c,text,cx,cy,cx*1.94,cy*1.86,'#ffffff');
-  if(text==='RAINBOW'){
-    c.globalCompositeOperation='source-in';
-    const dye=c.createLinearGradient(0,0,canvas.width,0);
-    silk.forEach((s,i)=>{dye.addColorStop(i/6,s);dye.addColorStop((i+1)/6,s);});
-    c.fillStyle=dye;c.fillRect(0,0,canvas.width,canvas.height);
-  }
   const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
   const mat=new T.MeshBasicMaterial({map,alphaTest:.36}),ink=new T.Color(color),flash=new T.Color(white);
   const parts:T.Mesh[]=[];
@@ -141,7 +136,7 @@ function gate(parent:T.Scene,z:number,release:number,lift:boolean,accent:string,
     });
     text.forEach(draw=>draw(t));
   }
-  return {root,update};
+  return {root,update,leaves};
 }
 
 // The automatic transcript overlaps ANSWER/IS and FACILITY/IN. These hits
@@ -163,9 +158,8 @@ export function lyricGates(world:T.Scene){
     gate(world,71.5,88.574,true,warm,[[87.982,'FACILITY',0,0,8.72,2.58]]),
     gate(world,53.12,89.633,false,ice,[
       [88.89,'IN',-1.38,1.96,1.44,1.41],[89.058,'THE',1.03,1.96,2.39,1.41],
-      [89.312,'RAINBOW',0,-.52,8.9,2.76],
     ]),
-    gate(world,35.45,90.8,true,warm,[[89.933,'FACTORY',0,0,8.81,2.94,warm]]),
+    gate(world,35.45,90.8,true,warm,[]),
     gate(world,26.85,91.54,false,ice,[[91.205,'WHERE',0,0,8.43,2.43]],7.8),
     gate(world,18.1,92.534,true,warm,[
       [91.754,'ALL',-1.99,1.27,2.98,1.8],[92.018,'YOUR',1.72,1.27,3.44,1.8],
@@ -176,5 +170,10 @@ export function lyricGates(world:T.Scene){
       [93.42,'COME',-1.72,-1.81,3.16,1.44],[93.626,'TRUE',1.72,-1.81,3.16,1.44],
     ],8.2),
   ];
-  return (t:number)=>locks.forEach(lock=>lock.update(t));
+  const rainbow=studioType(locks[2].leaves,'RAINBOW',89.312,89.633);
+  const factory=studioType(locks[3].leaves,'FACTORY',89.933,90.8);
+  return (t:number)=>{
+    locks.forEach(lock=>lock.update(t));
+    rainbow(t);factory(t);
+  };
 }

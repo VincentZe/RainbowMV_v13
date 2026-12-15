@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { type } from '../spectrum';
 import { carrier, clutch } from './typeRig';
+import { studioType } from '../studioType';
 import { transformType } from './transform';
 import { flaps, matrixDisplay } from './flip';
 import { black, copper, machining, nickel, oxide, steel } from '../machining';
@@ -153,7 +154,7 @@ export function lettering(world:T.Object3D,works:ReturnType<typeof mill>){
   jaw(stamp,0,[['RAINBOW',107.674,109.348,4.06,white],['NOT',110.216,110.676,3.46,warm],
     ['SINGLE',110.681,111.44,3.85,white],['GETS',111.55,112.179,3.43,ice]]);
   const stampHit=108.215;
-  run.push(transformType(stamp.slides[1],'FACTORY',stampHit,109.348,4.03,1.292,.517));
+  run.push(studioType([stamp.slides[1]],'FACTORY',stampHit,109.348));
   jaw(stamp,1,[['A',110.439,110.87,1.25,white],
     ['SOUL',110.931,111.44,3.63,warm],['THROUGH',111.944,112.211,4.04,white]],[stampHit]);
   run.push(matrixDisplay(works.hammer,7.29,1.55,1.72,[['WHERE',109.51,110.31,5.44,ice]]));
