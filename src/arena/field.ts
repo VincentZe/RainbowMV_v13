@@ -4,6 +4,7 @@ import { ramp } from '../sugar/design';
 import { hash2 } from '../util';
 import { Facets } from './geometry';
 import { axis, spacing, winding } from './path';
+import { release, waveAt } from './reprise';
 import { vessel } from './vessel';
 import type { rhythm } from '../rhythm';
 
@@ -17,6 +18,9 @@ function windings(root:T.Group){
     const a=i*spacing,main=i%2===0,depth=main?.34:.235;
     for(let j=0;j<56;j++){
       const u=j*tau/56,v=(j+1)*tau/56;
+      // Split the two service yokes along the incoming and outgoing sightlines.
+      const bearing=u+2.5*a+.23;
+      if((i===0&&cos(bearing-.36)>.25)||(i===20&&sin(bearing)>.66))continue;
       const strip=(r:number,z:number,s:number,w:number,paint:string,k=1,batch=frames)=>{
         batch.quad(winding(a,u,r,z),winding(a,u,s,w),winding(a,v,s,w),winding(a,v,r,z),paint,k);
       };
@@ -33,9 +37,7 @@ function windings(root:T.Group){
         strip(edge-.028,z,edge,z*.8,'#eff7f8',.38+shine);
         strip(edge+.003,z*.39,edge+.003,z*.51,'#363847');
       }
-      // A cut in the first saddle frames the two-dimensional hand-off.
-      const bearing=u+2.5*a+.23;
-      if(!main || (i===0 && cos(bearing-.26)>.41))continue;
+      if(!main)continue;
       const foot=j%14<3,ri=foot?edge:1.244,ro=foot?1.427:1.381,d=foot?.38:.263;
       strip(ri,-d,ri,d,'#772b1e',.76,ribs);
       strip(ro,-d,ro,d,'#ff6625',.76+.54*shine,ribs);
@@ -51,15 +53,39 @@ function windings(root:T.Group){
       }
     }
   }
+  // Two open silver leaves between every pair of full windings. Their
+  // staggered ends face the high side of the track, clear of the dive.
+  for(let i=0;i<30;i++)for(const part of [.34,.67]){
+    const a=(i+part)*spacing,roll=2.5*a+.23;
+    const start=1.92+.4*sin(5*a)+.31*hash2(i,part*100)-roll;
+    const sweep=3.82+.87*hash2(i+20,part*100),n=28;
+    const p=(j:number,r:number,z:number)=>winding(a,start+sweep*j/n,r,z);
+    const depth=part<.5?.103:.073;
+    for(let j=0;j<n;j++){
+      const strip=(r:number,d:number,s:number,w:number,paint:string,gain=1)=>
+        frames.quad(p(j,r,d),p(j,s,w),p(j+1,s,w),p(j+1,r,d),paint,gain);
+      const shade=.6+.38*cos(start+roll+sweep*j/n-1.2);
+      strip(.925,-depth,.925,depth,'#8da0b5',shade);
+      strip(1.06,-depth,1.06,depth,'#b4c1ce',shade);
+      for(const sign of [-1,1]){
+        const z=sign*depth;
+        strip(.925,z,.956,z,'#f3fcff',.61+shade);
+        strip(.956,z,1.037,z,'#a6b0c1',shade);
+        strip(1.037,z,1.06,z,'#f8f4e8',shade);
+      }
+    }
+    for(const j of [0,n])frames.quad(p(j,.925,-depth),p(j,.925,depth),p(j,1.06,depth),p(j,1.06,-depth),'#ffc271');
+  }
   frames.mesh(root,'Titanium windings');ribs.mesh(root,'Orange saddle frames');
   return lamps.mesh(root,'Ceramic field windows');
 }
 
 // Same cross section as the vertex shader at the hand-off from 2D strings.
-export function plasma(a:number,lane:number,phase:number){
-  const b=3*a+.32*sin(5*a)+phase, s=(2.5-lane)*.351;
-  const h=.26*cos(a*6+phase*2+.69*lane);
-  return axis(a,s*sin(b)+h*cos(b),s*cos(b)-h*sin(b));
+export function plasma(a:number,lane:number,phase:number,t:number,ride=0){
+  const b=3*a+.32*sin(5*a)+phase, s=(2.5-lane)*.351*(1-.36*ride);
+  const h=.26*cos(a*6+phase*2+.69*lane)*(1-.33*ride);
+  const wave=waveAt(a,lane,t);
+  return axis(a,s*sin(b)+h*cos(b)+wave.x,s*cos(b)-h*sin(b)+wave.y-.22*ride);
 }
 function ribbons(root:T.Group){
   const uniforms={clock:{value:0},spin:{value:0},hit:{value:0},fading:{value:0},live:{value:3},
@@ -76,35 +102,54 @@ function ribbons(root:T.Group){
   }
   geo.setAttribute('position',new T.Float32BufferAttribute(verts,3));
   geo.setAttribute('strand',new T.Float32BufferAttribute(coords,3));geo.setIndex(ids);
+  // One solve per cross section, shared by the solid core and its glow.
+  const ripple=new T.BufferAttribute(new Float32Array(verts.length/3*4),4).setUsage(T.DynamicDrawUsage);
+  geo.setAttribute('ripple',ripple);
+  let active=false;
+  function propagate(t:number){
+    if(t>=release+.42){
+      if(active){ripple.array.fill(0);ripple.needsUpdate=true;active=false}
+      return;
+    }
+    let index=0;
+    for(let lane=0;lane<6;lane++)for(let j=0;j<=sections;j++){
+      const w=waveAt(j*tau/sections,lane,t);
+      for(let k=0;k<=sides;k++)ripple.setXYZW(index++,w.x,w.y,w.crest,w.cut);
+    }
+    ripple.needsUpdate=true;active=true;
+  }
   for(const glow of [false,true]){
     const mat=new T.ShaderMaterial({side:T.DoubleSide,transparent:glow,depthWrite:!glow,
       blending:glow?T.AdditiveBlending:T.NormalBlending,uniforms,defines:{GLOW:glow?1:0},
-      vertexShader:`attribute vec3 strand;varying vec3 v;varying float edge,heat;
+      vertexShader:`attribute vec3 strand;attribute vec4 ripple;varying vec3 v;varying float edge,heat,crest;
         uniform float spin,hit,clock,live,fading,ride,echo;
         void main(){
-          v=strand;float a=v.x*6.2831853,angle=v.y*6.2831853;
+          v=strand;crest=ripple.z;float a=v.x*6.2831853,angle=v.y*6.2831853;
           float b=3.*a+.32*sin(5.*a)+spin,s=(2.5-v.z)*.351;
           float h=.26*cos(a*6.+spin*2.+.69*v.z);
           float front=fract(v.x+.04);
           float reverb=smoothstep(front,front+.18,(clock+.21)*1.48)*echo;
-          heat=max(reverb,1.-smoothstep(live-.87,live+.04,v.z));
+          heat=max(reverb,1.-smoothstep(live-.87,live+.04,v.z))*(1.-ripple.w);
           s*=1.-.36*ride;h*=1.-.33*ride;
           float width=(.023+.148*heat)*(1.-.34*ride)*(1.+.118*hit+.061*sin(9.*a-clock*13.))*(1.-.73*fading);
           vec3 radial=vec3(sin(a),0.,cos(a));vec3 normal=radial*sin(angle)+vec3(0.,cos(angle),0.);
           vec3 pos=position+radial*(s*sin(b)+h*cos(b))+vec3(0.,s*cos(b)-h*sin(b)-.22*ride,0.);
+          pos+=radial*ripple.x+vec3(0.,ripple.y,0.);
+          width*=1.+.33*crest;
           edge=abs(dot(normal,normalize(cameraPosition-pos)));
           pos+=normal*width*(GLOW==1?3.3:1.);
           gl_Position=projectionMatrix*modelViewMatrix*vec4(pos,1.);
         }`,
-      fragmentShader:`varying vec3 v;varying float edge,heat;
+      fragmentShader:`varying vec3 v;varying float edge,heat,crest;
         uniform float clock,hit,fading;uniform vec3 inks[6];
         void main(){
           vec3 col=mix(vec3(.31,.31,.33),inks[int(v.z+.5)],heat);
           float t=fract(7.*v.x-clock*(1.85+.089*v.z)+.18*v.z);
           float spark=smoothstep(.66,.99,t);
           float trace=step(.962,fract(v.y*4.+v.x*8.+v.z*.3));
+          col=mix(col,vec3(1.,.97,.86),min(.58,crest*.72));
           #if GLOW
-            gl_FragColor=vec4(col,(.021+.158*heat)*edge*edge*(1.+.4*hit)*(1.-fading));
+            gl_FragColor=vec4(col,(.021+.158*heat+.105*crest)*edge*edge*(1.+.4*hit)*(1.-fading));
           #else
             col=col*(.55+.65*edge)+vec3(.008+.19*trace+spark*(.11+.49*trace)+.036*hit);
             col+=vec3(.69)*step(.984,fract(10.*v.x-2.8*clock+v.z*.24))*heat;
@@ -115,9 +160,10 @@ function ribbons(root:T.Group){
     const mesh=new T.Mesh(geo,mat);mesh.frustumCulled=false;root.add(mesh);
   }
   return (t:number,phase:number,kick:number,lit:number,ride:number,echo:number)=>{
+    propagate(t);
     uniforms.clock.value=t-152.318;uniforms.spin.value=phase;uniforms.hit.value=kick;
     uniforms.live.value=lit;uniforms.ride.value=ride;uniforms.echo.value=echo;
-    uniforms.fading.value=ramp(158.34,159.08,t);
+    uniforms.fading.value=ramp(release+.08,release+.62,t)*(1-ramp(168.19,169.11,t));
   };
 }
 
@@ -150,6 +196,6 @@ export function stellarator(world:T.Scene){
   return (t:number,r:ReturnType<typeof rhythm>,phase:number,lit:number,ride:number,echo:number)=>{
     housing(t,r.kick,ride);
     pulse(t,phase,r.kick,lit,ride,echo);spark(t-152,r.kick,r.hat);
-    lamps.material.color.setScalar((.67+1.24*r.kick+.35*r.snare)*(1-.85*ramp(158.26,158.54,t)));
+    lamps.material.color.setScalar((.67+1.24*r.kick+.35*r.snare)*(1-.85*ramp(158.26,158.54,t)*(1-ramp(168.1,171.2,t))));
   };
 }

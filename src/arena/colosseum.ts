@@ -6,6 +6,8 @@ import type { rhythm } from '../rhythm';
 
 import { Facets, polar } from './geometry';
 import { galleries } from './galleries';
+import { passage } from './passage';
+import { register } from './register';
 import { catwalk } from './catwalk';
 
 const {sin,cos,PI}=Math;
@@ -19,7 +21,7 @@ function illumination(parent:T.Group,windows:T.Matrix4[],phases:number[]){
     landings.setMatrixAt(i,new T.Matrix4().makeRotationY(a).setPosition(polar(a,14.87,-3.17)));
   }
   parent.add(landings);
-  const apertures=new T.InstancedMesh(new T.PlaneGeometry(2.38,3.21),new T.MeshBasicMaterial({side:T.DoubleSide,fog:false}),windows.length);
+  const apertures=new T.InstancedMesh(new T.BoxGeometry(1.98,.074,.15),new T.MeshBasicMaterial({side:T.DoubleSide,fog:false}),windows.length);
   windows.forEach((m,j)=>apertures.setMatrixAt(j,m));parent.add(apertures);
   const light=new T.Color(),amber=new T.Color('#ff9a45'),base=new T.Color('#120f1a');
   return (t:number,kick:number)=>{
@@ -47,6 +49,7 @@ const chalk='#f6e3bf',sand='#d1b691',shadow='#443e43',black='#14151e',brass='#ff
 function arcades(parent:T.Group){
   const f=new Facets(),bays=40,span=tau/bays,R=22.4;
   const windows:T.Matrix4[]=[],phases:number[]=[];
+  passage(parent,R,bays,0,()=>-1.93,3.1);
   // Leave the skyline to the two recessed rings.
   for(let i=0;i<bays;i++){
     const a=i*span,lo=a-span/2,hi=a+span/2;
@@ -88,10 +91,9 @@ function arcades(parent:T.Group){
     for(const [y,w,h,paint] of [[3.19,.24,.28,stone],[3.46,.29,.08,shadow],[3.54,.36,.31,sand],[3.85,.49,.15,chalk],[4,.37,.07,black]] as const){
       f.step(lo,hi,R-w,R+1.4,base+y,h,paint,light*1.62);
     }
-    windows.push(new T.Matrix4().makeRotationY(a).setPosition(p(0,base+1.54,1.31)));
+    windows.push(new T.Matrix4().makeRotationY(a).setPosition(p(0,base+.105,.62)));
     phases.push((a/tau+.04)%1);
-    // Set the lamp back into a second passage.
-    f.step(lo,hi,R+1.57,R+2,base,3.66,black,.73);
+    // The aperture stays open. Only the threshold carries the chase light.
     slab(0,1.87,base,.1,1.42,brass,1.46);
     if(i%4===0){
       const dye=i%8?'#ea392d':'#181821';
@@ -131,9 +133,10 @@ function arcades(parent:T.Group){
     f.step(a-.024,a+.024,14.58,15.17,-3.22,.042,i%4===0?chalk:sand,.86);
     f.step(lo,hi,21.87,23.2,-2.12,.21,chalk,light);
   }
-  catwalk(parent,R,2.14,bays,true);
+  const leads=catwalk(parent,R,2.14,bays,true);
   f.mesh(parent,'Cavea • forty bays');
-  return illumination(parent,windows,phases);
+  const chase=illumination(parent,windows,phases);
+  return (t:number,kick:number)=>{leads(t,kick);chase(t,kick)};
 }
 
 function track(parent:T.Group){
@@ -171,8 +174,11 @@ function die(parent:T.Group){
   const c=canvas.getContext('2d')!,map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
   const plate=new T.Mesh(new T.CircleGeometry(4.65,128),new T.MeshBasicMaterial({map}));
   plate.rotation.x=-PI/2;plate.position.y=-4.83;parent.add(plate);
+  const rise=register(plate,parent,c);
   let last='';
-  return (dyes:number)=>{
+  return (dyes:number,t:number,r:ReturnType<typeof rhythm>,cam:T.PerspectiveCamera)=>{
+    rise(t,r,cam);
+    if(t>161.386){last='';return}
     const key=`0${dyes}/06`;if(key===last)return;last=key;
     c.fillStyle='#11121b';c.fillRect(0,0,1024,1024);
     c.save();c.translate(512,512);
@@ -213,7 +219,7 @@ export function colosseum(scene:T.Scene){
   for(let n=0;n<2100;n++)stars.push(...polar(n*2.39996,66,84*hash2(n,9)).toArray());
   const sky=new T.BufferGeometry();sky.setAttribute('position',new T.Float32BufferAttribute(stars,3));
   scene.add(new T.Points(sky,new T.PointsMaterial({color:paper,size:.135,fog:false})));
-  return (t:number,r:ReturnType<typeof rhythm>,dyes:number)=>{
-    readout(dyes);glow(t,r.kick);echo(t,r.kick);house.position.y=-6*(1-ramp(151.62,152.49,t))-.11*r.kick;
+  return (t:number,r:ReturnType<typeof rhythm>,dyes:number,cam:T.PerspectiveCamera)=>{
+    readout(dyes,t,r,cam);glow(t,r.kick);echo(t,r.kick);house.position.y=-6*(1-ramp(151.62,152.49,t))-.11*r.kick;
   };
 }

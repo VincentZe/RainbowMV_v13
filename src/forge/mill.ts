@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { kit, plate, coal, iron, steel, ceramic, ice, warm, white } from '../reactor/works';
 import { sin, cos, PI, tau, silk, ramp } from '../sugar/design';
+import { indexer, crossSlide, pressGuides, collars } from './drives';
 import { lerp } from '../util';
 
 export const bendX=14, glazeX=28, stampX=42;
@@ -59,7 +60,7 @@ function roll(parent:T.Object3D,y:number,s:number){
       k.axle(v*4.08,.91*cos(a),.91*sin(a),.07,.08,i%4?coal:ice,true);
     }
   }
-  k.finish();return shaft;
+  k.finish();collars(shaft);return shaft;
 }
 
 function gears(parent:T.Object3D,x:number,y:number,z:number,r:number,count:number){
@@ -174,9 +175,10 @@ function turret(world:T.Object3D,x:number,index:number){
     d.box(0,i*.44,.16,2*l,.009,.01,iron,true);
   }
   k.finish();d.finish();
+  const advance=indexer(mount,wheel,r,index);
   const cogs=[-1,1].map(s=>gears(mount,4.47*s,s*3.93,-.69,1.23,24));
-  return (t:number,drive:number)=>{
-    wheel.rotation.z=(index%2?-1:1)*(.081*t+.067*drive);
+  return (t:number)=>{
+    wheel.rotation.z=advance(t);
     cogs.forEach(g=>g.rotation.z=-3*wheel.rotation.z);
   };
 }
@@ -192,8 +194,6 @@ function jaw(parent:T.Object3D,s:number,w:number,y:number){
     k.box(0,b*.964,.434,w,.143,.14,warm);
     k.box(0,b*.814,.5,w-.22,.026,.043,ice,true);
     for(let i=0;i<12;i++)k.box((i-5.5)*w/13,b*.975,.518,.085,.151,.03,coal,true,0,0,-.55);
-    for(const [x,r,length,col] of [[.54,.14,1.14,ceramic],[1.16,.24,.84,steel],[.8,.26,.13,warm]] as const)
-      k.axle(s*(w/2+x),b*.54,0,r,length,col);
   }
   k.finish();return g;
 }
@@ -223,7 +223,8 @@ export function mill(world:T.Object3D){
     const root=group(world,x);
     const w=i===2?4.42:3.75;
     const slides=[-1,1].map(s=>jaw(root,s,w,i===0?-.64*s-.58:i===1?-.38*s:0));
-    return {slides,w};
+    const guides=slides.map((slide,j)=>crossSlide(root,slide,j?1:-1,w,slide.position.y));
+    return {slides,w,guides};
   });
   const hammer=group(world,stampX),k=kit(hammer);
   k.box(0,0,0,8.46,2.18,2.72,ceramic);
@@ -235,6 +236,7 @@ export function mill(world:T.Object3D){
     k.cylinder(s*2.67,1.45,0,.76,.26,warm);
     k.box(3.91*s,0,1.49,.077,1.67,.08,ice,true);
   }
+  pressGuides(world,hammer);
   const die=group(hammer,0,0,1.48);
   const face=kit(die);
   for(const s of [-1,1])for(let i=0;i<7;i++){
@@ -244,11 +246,11 @@ export function mill(world:T.Object3D){
   face.finish();plate(die,'013',2.35,1.38,white);
   k.finish();
   return {stages,hammer,update(t:number,drive:number,kick:number){
-    wire(t,drive,kick);nip(t,drive);cut(t);tables.forEach(run=>run(t,drive));
+    wire(t,drive,kick);nip(t,drive);cut(t);tables.forEach(run=>run(t));
     die.visible=t<109.42||t>110.31;
     die.scale.y=1-ramp(109.25,109.42,t)+ramp(110.31,110.435,t);
     const stroke=(a:number,b:number,c:number)=>ramp(a,b,t)*(1-ramp(b+.055,c,t));
-    stages.forEach(({slides,w},i)=>slides.forEach((g,j)=>{
+    stages.forEach(({slides,w,guides},i)=>slides.forEach((g,j)=>{
       const s=j?1:-1;
       let gap=0;
       if(!i)gap=2.18-1.36*stroke(97.56+.52*j,97.95+.55*j,98.48+.55*j)-.58*stroke(99.06,99.43,99.84);
@@ -261,6 +263,7 @@ export function mill(world:T.Object3D){
       g.scale.x=1-park;
       gap+=(w+.31)*park;
       g.position.x=s*(w/2+Math.max(.005,gap));
+      guides[j]();
     }));
     hammer.position.set(stampX,7.3-2.36*ramp(108.7,109.28,t)-2.67*ramp(109.99,110.239,t)-2.3*ramp(111.11,111.393,t)+7.33*ramp(111.405,111.564,t),2.48+.29*ramp(110.31,110.84,t));
   }};

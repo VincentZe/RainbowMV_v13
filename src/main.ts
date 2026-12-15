@@ -5,6 +5,9 @@ import { warmPressLine } from './pressLine';
 import { machinery } from './machineType';
 import { assemblyStart } from './overture';
 import { enableFlightExposure } from './starFlight';
+import { arena } from './arena';
+import { lithography } from './lithography';
+import { forge } from './forge';
 
 const canvas = document.getElementById('c') as HTMLCanvasElement;
 const ctx = canvas.getContext('2d', { alpha: false })!;
@@ -71,6 +74,32 @@ async function boot() {
     else if (e.key === 'h') document.body.classList.toggle('hide');
   });
 
+  // Prepare upcoming rigs one frame at a time while the preview is paused.
+  // The offscreen draw includes shaders and the instanced component buffers.
+  const warmups=[176.76,179.217,183.072];
+  const opticalPasses=[193.835,205.96];
+  if(t>=173&&t<186.44)opticalPasses.push(186.62);
+  const forgePasses=[97.28,98.93,100.12,100.4,102.53,104.43,105.32,108.31,109.84,111.45].filter(at=>at>t);
+  let priming=false;
+  let scratch:CanvasRenderingContext2D|null=null;
+  function primeMachinery(){
+    priming=false;
+    if(!paused){scratch=null;return;}
+    const beam=t>=173&&t<186.44&&warmups.length>0;
+    const optics=t<186.44&&opticalPasses.length>0;
+    const mill=t<112.3465&&forgePasses.length>0;
+    if(!beam&&!optics&&!mill){scratch=null;return;}
+    if(!scratch){
+      const buffer=document.createElement('canvas');
+      buffer.width=canvas.width;buffer.height=canvas.height;
+      scratch=buffer.getContext('2d',{alpha:false})!;
+    }
+    if(beam)arena(scratch,warmups.shift()!);
+    else if(mill)forge(scratch,forgePasses.shift()!);
+    else lithography(scratch,opticalPasses.shift()!);
+    priming=true;requestAnimationFrame(primeMachinery);
+  }
+
   let displayed = -1;
   const loop = () => {
     if (!paused) {
@@ -83,6 +112,7 @@ async function boot() {
       fill.style.width = `${(t / END) * 100}%`;
       sceneEl.textContent = id;
       displayed = t;
+      if(paused&&!priming&&t<186.44){priming=true;requestAnimationFrame(primeMachinery);}
     }
     requestAnimationFrame(loop);
   };

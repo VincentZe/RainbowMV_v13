@@ -100,7 +100,10 @@ function armour(root:T.Group){
       [-.24,.42,2.04-opening,7.22+opening],[.42,.89,2.29+opening,6.93],[.89,1.19,2.84,6.13],
       [-1.68,-1.19,2.83+opening,5.35],[1.19,1.82+opening,2.44-opening,5.75],
       [1.82+opening,2.46,2.86+opening,5.31]];
-    for(const [start,end,lo,hi] of plates){
+    // The pickup bay has a low inspection sill. Keep the signal visible
+    // while it crosses the front of the machine, including the first crest.
+    for(const [start,end,lo,limit] of plates){
+      const hi=n===0?Math.min(limit,5.78+.095*cos(start*4)):limit;
       const a=mid+spacing*start,b=mid+spacing*end;
       const cut=(x:number,y:number,u:number,v:number,r:number,s:number,paint:string,k:number)=>{
         shell.quad(wall(x,u,r),wall(y,u,r),wall(y,v,s),wall(x,v,s),paint,k);
@@ -153,13 +156,14 @@ function armour(root:T.Group){
     port(trough+.45*spacing,start+.68,.32,3.47);
     port(trough-.41*spacing,start+.79,.36,3.44);
     station(shell,trough,start+1.23,3.39,.95,.61,.51);
-    markings(shell,mid);
+    if(n!==0)markings(shell,mid);
     port(mid+1.42*spacing,2.79,.39);
     port(mid+1.58*spacing,3.23,.26);
     port(mid-1.42*spacing,3.07,.3);
     for(const [i,u,s] of [[.07,.66,.55],[-.49,.39,.34],[.66,.37,.38],[.05,.14,.31],
       [-.87,-.47,.42],[.42,-.49,.56],[.06,2.26,.48],[-.52,2.78,.26],[.66,2.78,.32],[-.14,3.24,.51]]){
-      port(mid+spacing*i,u,s);
+      if(n===0&&u>0&&u<1)continue;
+      port(mid+spacing*i,n===0&&u<0?u-.35:u,s);
     }
   }
   shell.mesh(root,'Five cutaway jackets • porcelain & copper');
@@ -284,23 +288,23 @@ function looms(root:T.Group){
     const a=(x:number)=>mid+spacing*x;
     saddleHarness(pipes,boxes,n*6+4);
     if(n>0)saddleHarness(pipes,boxes,n*6); // Leave the opening shot clear.
-    station(boxes,a(-.49),.58,3.04,.84,.53,.42);
+    if(n>0)station(boxes,a(-.49),.58,3.04,.84,.53,.42);
     // Cable combs at the outer bends, below the sight line to the rainbow.
     for(const side of [-1,1]){
-      const q=side>0?-.41:3.24;
+      const q=side>0?(n===0?-.96:-.41):3.24;
       station(boxes,a(1.44),q+side*.26,3.11,.23,1.04,.38);
       station(boxes,a(3.13),q-side*.25,2.52,.26,1.05,.41);
     }
-    station(boxes,a(.64),.55,3.07,.74,.52,.61);
+    if(n>0)station(boxes,a(.64),.55,3.07,.74,.52,.61);
     station(boxes,a(.11),2.67,3.04,1.08,.8,.46);
-    station(boxes,a(-.98),-.13,3.02,.68,.63,.32);
+    if(n>0)station(boxes,a(-.98),-.13,3.02,.68,.63,.32);
     station(boxes,a(1.43),2.46,2.99,.83,.7,.33);
     // Vary the split between the two exposed sections of each lobe.
     const breakAt=2.48+.18*sin(n*2.41);
-    station(boxes,a(breakAt),-.53,2.88,.87,.71,.45);
+    station(boxes,a(breakAt),n===0?-1.08:-.53,2.88,.87,.71,.45);
     station(boxes,a(4.4),-.21,2.76,1.05,.93,.51);
     for(const side of [-1,1]){
-      const q=side>0?-.41:3.24;
+      const q=side>0?(n===0?-.96:-.41):3.24;
       for(let i=0;i<7;i++){
         const k=(i-3)*.043,offset=.1*cos(i*1.3+n),height=3.08+offset;
         const path=(x:number,u:number,r:number)=>wall(a(x),q+side*(u+k),r);
@@ -309,6 +313,7 @@ function looms(root:T.Group){
           path(3.86,-.08,height-.06),path(4.42,.17,height-.09),path(4.91,.15,3.12),path(5.12,.14,2.76)];
         conduit(pipes,points,i===3?.071:.041,[steel,ink,lead,'#d88d4d',ink,lead,'#c5d4de'][i],34);
       }
+      if(n===0&&side>0)continue;
       // Spring-like branches cross up and over the end of the housing.
       for(let i=0;i<6;i++){
         const k=(i-2.5)*.038;
@@ -317,6 +322,7 @@ function looms(root:T.Group){
           point(1.62,.56,3.01+i*.068),point(1.86,.25,3.27),point(2.36,-.05,3.05)],i===0?.05:.033,i%3===0?steel:ink,24);
       }
     }
+    if(n===0)continue;
     for(let j=0;j<5;j++){
       const u=.25+j*.057;
       conduit(pipes,[wall(a(-.53),u+.36,3.27),wall(a(-.85),u+.33,3.5),wall(a(-1.16),u+.23,3.28),
@@ -333,7 +339,8 @@ function outriggers(root:T.Group){
   const trunk=new Facets(),strip=new Facets();
   for(let i=0;i<5;i++){
     const mid=(6*i+1.6)*spacing;
-    for(const [offset,u,size] of [[-.87,-.47,.42],[.42,-.49,.56]]){
+    for(const [offset,angle,size] of [[-.87,-.47,.42],[.42,-.49,.56]]){
+      const u=i===0?angle-.35:angle;
       const a=mid+spacing*offset;
       const c=wall(a,u,3.07),n=normal(a,u);
       const path=new T.CatmullRomCurve3([
@@ -371,6 +378,6 @@ export function vessel(root:T.Group){
   return (t:number,kick:number,ride:number)=>{
     pulse(t,kick);
     sockets.material.color.setScalar((.47+1.69*kick)*(1-.91*ramp(157.97,158.48,t)));
-    sills.material.color.setScalar((.44+ride*.53+.82*kick)*(1-.94*ramp(157.97,158.48,t)));
+    sills.material.color.setScalar((.44+ride*.53+.82*kick)*(1-.94*ramp(157.97,158.48,t)*(1-ramp(168.55,172.31,t))));
   };
 }

@@ -97,20 +97,6 @@ export function letters(c: Ctx, text: string, x: number, y: number, width: numbe
   c.restore();
 }
 
-export function candyPop(c: Ctx, x: number, y: number, s: number, turn: number, color: string) {
-  c.save(); c.translate(x, y); c.scale(s, s); c.rotate(0.3 * Math.sin(turn));
-  c.lineCap = 'round'; c.beginPath(); c.moveTo(0, 50); c.lineTo(0, 247);
-  c.strokeStyle = plum; c.lineWidth = 20; c.stroke(); c.strokeStyle = cream; c.lineWidth = 12; c.stroke();
-  oval(c, 0, 6, 94, 94, plum); oval(c, 0, 0, 88, 88, cream);
-  c.rotate(turn);
-  for (let i = 0; i < 8; i++) {
-    c.rotate(tau / 8); c.fillStyle = color; c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(58, -6, 88, 0);
-    c.arc(0, 0, 88, 0, tau / 16); c.quadraticCurveTo(47, -7, 0, 0); c.fill();
-  }
-  c.lineWidth = 5; c.strokeStyle = plum; c.beginPath(); c.arc(0, 0, 88, 0, tau); c.stroke();
-  c.restore();
-}
-
 export function tale(c: Ctx, t: number) {
   const a = t - 27.787;
   const cue=(line:number,i:number)=>t-LINES[line].words[i].start+0.112;

@@ -7,10 +7,10 @@ import { alloy, casing, dial, foundryWall } from './factoryArt';
 import { strip } from './celluloid';
 import { bridge, clearPaper, inspectionStart } from './return/path';
 import { pressLine } from './pressLine';
-import { chorus } from './kinetic';
 import { arena } from './arena';
 import { forge } from './forge';
 import { reactor } from './reactor';
+import { lithography } from './lithography';
 import { coda } from './coda';
 import { type, six } from './spectrum';
 
@@ -93,13 +93,14 @@ export const SCENES3: Scene[] = [
   { id: 'colosseum', start: 152.318, end: 155.02, draw: arena },
   { id: 'stellarator', start: 155.02, end: 158.482, draw: arena },
   { id: 'zero-field', start: 158.482, end: U.chorus, draw: arena },
-  { id: 'voice-1', start: U.chorus, end: 167.741, draw: chorus },
-  { id: 'voice-2', start: 167.741, end: 174.01, draw: chorus },
-  { id: 'voice-3', start: 174.01, end: 180.069, draw: chorus },
-  { id: 'voice-4', start: 180.069, end: 186.44, draw: chorus },
-  { id: 'rosette', start: 186.44, end: 193.84, draw: coda },
-  { id: 'orbit', start: 193.84, end: 198.44, draw: coda },
-  { id: 'unroll', start: 198.44, end: 212.258, draw: coda },
+  { id: 'voice-1', start: U.chorus, end: 167.741, draw: arena },
+  { id: 'voice-2', start: 167.741, end: 174.01, draw: arena },
+  { id: 'voice-3', start: 174.01, end: 180.069, draw: arena },
+  { id: 'voice-4', start: 180.069, end: 186.44, draw: arena },
+  { id: 'optics', start: 186.44, end: 193.835, draw: lithography },
+  { id: 'exposure', start: 193.835, end: 201.508, draw: lithography },
+  { id: 'wafer', start: 201.508, end: 206.136, draw: lithography },
+  { id: 'unroll', start: 206.136, end: 212.258, draw: coda },
   { id: 'reduction', start: 212.258, end: 215.335, draw: coda },
   { id: 'sign-off', start: 215.335, end: U.end, draw: coda },
 ];

@@ -1,6 +1,6 @@
 import * as T from 'three';
 import type { Ctx } from '../draw';
-import { dryPluck } from '../strings';
+import { dryPluck } from '../arena/reprise';
 import { flightRenderer, offlineExposure } from '../starFlight';
 import { rhythm, strike } from '../rhythm';
 import { ramp } from '../sugar/design';
@@ -74,10 +74,10 @@ export function returnPose(t:number,kick:number){
 // The last swoop flattens the staircase. Follow its actual projected
 // diagonals as they narrow to lines, exposing the unprinted strings.
 function matchStrings(c:Ctx,t:number,cam:T.PerspectiveCamera){
-  dryPluck(c,149.25+(t-149.25)*.08);
+  dryPluck(c,t);
   const p=new T.Vector3(),strips=new Path2D();
   for(let i=-6;i<=9;i++){
-    const thickness=.53*(1-ramp(149.036-.006*Math.abs(i),149.25-.007*Math.abs(i),t));
+    const thickness=.53*(1-ramp(149.036-.006*Math.abs(i),149.222-.007*Math.abs(i),t));
     if(!thickness)continue;
     for(const [s,side] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
       const centre=.233*(i+side*thickness);

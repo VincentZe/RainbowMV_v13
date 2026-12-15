@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { kit, plate, coal, steel, ice, warm, ceramic, iron } from '../reactor/works';
 import { ramp } from '../sugar/design';
+import { wrist } from './drives';
 import { lerp } from '../util';
 
 // Datum and control points are in the 512 x 762 reference image. All three
@@ -62,7 +63,7 @@ function applicator(parent:T.Group,nib:T.Group){
     for(let j=0;j<4;j++)k.box(0,1.19+j*.19,.22,.16,.063,.02,warm,true);
     for(const [r,h,c] of [[.304,.27,coal],[.244,.34,steel],[.15,.37,i?warm:ice]] as const)
       k.cylinder(0,0,0,r,h,c,r===.15,Math.PI/2);
-    k.finish();return arm;
+    k.finish();wrist(arm,!!i);return arm;
   });
   const high=new T.Vector2(4.76,4.2),tip=new T.Vector2(),mid=new T.Vector2();
   return (t:number)=>{

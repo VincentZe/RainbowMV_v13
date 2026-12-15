@@ -1,8 +1,10 @@
 import * as T from 'three';
 import type { Ctx } from './draw';
 import { flightRenderer } from './starFlight';
-import { arch, bank, candy, candyPop, letters, sky, star, tale } from './storybook';
-import { cloudsdale, distantCity } from './cloudsdale';
+import { arch, bank, candy, letters, sky, star, tale } from './storybook';
+import { distantCity } from './cloudsdale';
+import { temple } from './temple';
+import { spillCloud } from './spillCloud';
 import { bookStart, bridgeX, bridgeY, flexBridge } from './elasticRainbow';
 import { H, W, ease, hash2, lerp, smooth } from './util';
 import { rhythm } from './rhythm';
@@ -36,8 +38,12 @@ function makeBook() {
   }
   const page=layer(W,H,960,540,540,0),bridge=layer(1580,904,bridgeX,bridgeY,828,1,56,32);
   const surface=bridge.mesh.geometry.getAttribute('position');
-  const keep=layer(1240,860,862,833,815,2), sweets=layer(1900,680,960,910,600,3);
-  const foreground=layer(W,380,960,1030,330,4);
+  const hinge=new T.Group(),city=temple();book.add(hinge);hinge.add(city.group);
+  city.group.children.forEach(m=>m.renderOrder++);
+  const springs=[[161,947,1.08],[384,830,.67],[1459,871,.76],[1723,964,1.18]].map(([x,y,size],i)=>({
+    ...layer(408,664,x,y,553,10+i),size,
+  }));
+  const foreground=layer(W,380,960,1030,330,16);
   return (c:Ctx,t:number)=>{
     const {kick,hat,snare}=rhythm(t);
     const lift=smooth((t-bookStart)/1.25), fly=smooth((t-23.16)/3.46), dive=smooth((t-25.66)/1.56);
@@ -64,19 +70,22 @@ function makeBook() {
     }
     surface.needsUpdate=true;
     const island=distantCity(t), rise=ease.outBack((t-22.76)/.91);
-    keep.mesh.rotation.x=1.22*rise*(1-dive);
-    keep.mesh.position.x=lerp(862,island.x,flatten)-960;
-    keep.mesh.position.y=540-lerp(833,island.y+240,flatten);
-    keep.paint(g=>cloudsdale(g,620,815-240*rise,lerp(.745+.026*kick,island.s,flatten)*rise,t));
-    const tuck=smooth((t-25.62)/1.17);
-    sweets.mesh.rotation.x=.97*ease.outBack((t-23.16)/.74)*(1-tuck);
-    sweets.mesh.visible=tuck<1;
-    sweets.paint(g=>{
-      for(const [i,x] of [160,380,1460,1700].entries()){
-        const size=ease.outBack((t-23.16-i*.177)/.46)*([1.39,.88,1,1.54][i]+.11*kick)*(1-tuck);
-        candyPop(g,x,560-231*size,size,t+i*1.8,candy[i*2%5]);
-      }
-    });
+    // The same temple as the fly-by folds down to the printed island.
+    hinge.rotation.x=1.22*rise*(1-dive);
+    hinge.position.set(lerp(862,island.x,flatten)-960,540-lerp(833,island.y+240,flatten),1.3);
+    city.group.visible=rise>0;
+    city.group.position.y=240*rise;
+    city.group.scale.setScalar(lerp(.745+.026*kick,island.s,flatten)*rise);
+    if(rise>0)city.update(t,-1,smooth((t-22.91)/.63)*(1-flatten));
+    for(const [i,cloud] of springs.entries()){
+      const age=t-23.08-i*.163,fold=smooth((t-25.57-i*.05)/.96);
+      const lift=ease.outBack(age/.61)*(1-fold);
+      cloud.mesh.visible=lift>0;
+      if(!cloud.mesh.visible)continue;
+      cloud.mesh.rotation.x=(1.12+.08*Math.sin(i*5))*lift;
+      cloud.mesh.scale.setScalar(cloud.size*lift*(1+.027*kick));
+      cloud.paint(g=>spillCloud(g,t,i,smooth(age/.58)*(1-fold)));
+    }
     foreground.mesh.rotation.x=.49*show;
     foreground.paint(g=>{
       g.save();g.translate(0,-700+show*76);bank(g,travel,t);g.restore();

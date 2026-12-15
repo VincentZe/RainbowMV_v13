@@ -9,61 +9,64 @@ import { insignia } from './emblem';
 import { mill, bendX, glazeX, stampX } from './mill';
 import { lettering } from './lettering';
 
-// The cassette fills the lens at the first mark. Pull along the conductors,
-// skim the drum, then follow the three dies rightwards in the same room.
+// Each mark specifies arrival, release and a locked view of the die. Moves
+// track the rail, the lift, or the press axis. No automatic spline tangents.
+// [at, until, eye X/Y/Z, target X/Y/Z, roll, field of view]
 const marks=[
-  [94.467,0,3.26,6, 0,0,5.99,0,61],
-  [94.707,-.88,2.54,8.9, .54,.09,3.73,-.153,68],
-  [95.07,-4.9,2.82,8.63, -.72,2.48,.72,-.141,52],
-  [95.45,-2.41,1.77,8.68, -.14,2.24,1.03,-.059,45],
-  [96.11,1.84,2.07,7.98, .15,1.71,1.2,.051,42],
-  [96.49,3.44,2.94,8.22, .15,1.49,.95,.135,44],
-  [96.89,4.58,5.19,6.22, 5.97,3.63,.31,.252,52],
-  [97.31,7.96,2.67,6.29, 9.73,2.34,.74,-.11,46],
-  [97.67,11.73,3.31,5.47, 13.55,1.44,.18,-.21,52],
-  [97.96,12.11,-.36,5.82, 12.41,.04,.33,.054,48],
-  [98.21,13.47,.34,5.74, 13.62,.28,.29,.213,53],
-  [98.53,16.72,-.16,5.17, 15.47,-1.12,.26,.063,49],
-  [98.91,16.08,-2.74,8.87, 13.98,-.52,.61,-.132,52],
-  [99.36,12.42,-2.64,8.06, 13.73,-.87,.72,-.081,50],
-  [99.79,13.84,.62,9.68, 14.15,-.81,.23,.054,48],
-  [100.044,14.67,1.13,8.9, 14.45,-.61,0,.123,49],
-  [100.39,22.22,1.03,4.76, 24.71,1.33,0,.298,61],
-  [100.77,29.64,-.45,4.42, 28.2,.44,.08,-.174,49],
-  [101.09,29.46,1.05,3.99, 27.69,.03,0,-.098,46],
-  [101.64,26.05,2.13,7.18, 27.77,.57,.17,.075,53],
-  [102.25,27.64,-.73,8.64, 28,0,.19,.046,49],
-  [102.69,29.96,-1.32,7.73, 28.17,.08,.35,-.083,51],
-  [103.19,28.76,.17,3.9, 27.91,.14,.08,-.291,47],
-  [103.56,26.73,.33,4.24, 26.9,-.42,.27,-.083,48],
-  [104.13,26.49,2.03,6.29, 27.6,.96,.13,.108,49],
-  [104.64,24.69,-.76,7.19, 26.06,.46,.58,-.095,51],
-  [105.15,30.67,1.6,7.59, 29.46,.05,.33,.144,51],
-  [105.59,29.57,-1.4,10.12, 28.4,.09,.38,.072,48],
-  [105.96,28.22,-.72,9.58, 28.13,0,.7,.025,48],
-  [106.21,27.63,-.42,6.84, 28,0,1,-.014,48],
-  [106.56,32.61,1.46,6.33, 34.87,.04,.54,-.26,59],
-  [107.15,39.17,3.08,10.18, 41.3,1.71,.05,-.069,48],
-  [107.78,38.17,1.4,9.6, 40.2,.26,.13,-.102,49],
-  [108.36,43.74,-1.21,11.71, 42.31,.06,.19,.077,49],
-  [108.94,45.16,-2.25,9.61, 42.51,.13,.36,.124,52],
-  [109.53,43.17,3.13,11.07, 42.26,3.17,1.19,.061,49],
-  [109.97,40.17,2.2,10.14, 41.52,3.07,1.24,-.073,51],
-  [110.23,39.51,1.12,9.15, 41.17,1.28,.91,-.116,49],
-  [110.84,42.82,-1.09,8.62, 42.09,.44,.84,.052,47],
-  [111.13,43.65,-1.12,8.33, 42.11,.21,1.4,.079,46],
-  [111.394,42.38,-.41,9.17, 42,.07,1.39,-.039,50],
-  [111.71,41.23,.56,11.87, 42,.24,.88,-.12,49],
-  [112.056,42.26,.36,11.39, 42,.02,1.41,.028,48],
-  [112.345,42.69,-.23,10.39, 42,.03,1.86,.21,51],
+  [94.467,94.467,0,3.26,6, 0,0,5.99,0,61],
+  [94.707,94.707,-.88,2.54,8.9, .54,.09,3.73,-.153,68],
+  [95.017,95.217,-1.68,3.21,7.02, 0,2.72,1,0,48],
+  [95.446,95.801,-1.68,2.13,6.51, 0,2.06,1,0,48],
+  [96.044,96.51,0,1.78,7.37, 0,1.78,1,0,48],
+  // Stop under WHERE, index the two jaws, pull back to see them close.
+  [97.175,97.175,6.72,2.68,7.17, 8.77,2.23,1,0,48],
+  [97.54,97.54,7.95,2.09,6.89, 8.94,2.31,1,0,48],
+  [97.915,98.203,10.02,.39,5.79, 11.47,.39,1,0,48],
+  [98.441,98.551,15.14,-.49,5.79, 16.59,-.49,1,0,48],
+  [98.736,98.736,9.64,-.15,5.79, 10.48,-.49,1,0,48],
+  [99.082,99.19,8.42,-.78,5.64, 10.42,-.49,1,0,48],
+  [99.377,99.47,9,-.49,7.01, 10.45,-.49,1,0,48],
+  [99.746,100.081,bendX,-.49,10.15, bendX,-.49,1,0,48],
+  // Travel at a fixed height, punch into the colour dial, then centre the pair.
+  [100.835,100.877,glazeX,-.49,10.15, glazeX,-.49,1,0,48],
+  [101.101,101.293,glazeX,.24,4.68, glazeX,.24,1,0,48],
+  [101.665,102.094,glazeX,.24,8.33, glazeX,.24,1,0,48],
+  [102.292,103.062,glazeX,0,9.04, glazeX,0,1,0,48],
+  [103.413,103.807,25.06,-2.37,5.43, 25.61,-1.27,1,0,48],
+  [104.085,104.359,28.81,1.18,5.98, 28.5,2.32,1,0,48],
+  [104.637,104.899,25.63,1.67,7.61, 25.63,.99,1,0,48],
+  [105.156,105.43,30.25,1.67,7.61, 30.25,.99,1,0,48],
+  [105.692,105.829,26.85,.19,10.53, 26.85,.19,1,0,48],
+  [106.209,106.301,glazeX,.19,6.83, glazeX,.19,1,0,48],
+  // Follow the shuttle. The final vertical move is driven by the hammer.
+  [107.146,107.457,45.32,2.59,6.83, 43.72,2.59,1,0,48],
+  [107.718,107.929,39.43,.05,7.12, 37.83,.05,1,0,48],
+  [108.157,108.157,47.07,.43,7.12, 46.31,.05,1,0,48],
+  [108.521,108.521,48.38,-.36,6.84, 46.26,.05,1,0,48],
+  [108.882,109.25,stampX,-1.45,12.16, stampX,.05,1,0,48],
+  [109.555,109.999,stampX,4.74,9.59, stampX,4.74,1,0,48],
+  [110.239,110.431,stampX,.27,9.59, stampX,.27,1,0,48],
+  [110.83,111.126,stampX,.27,8.51, stampX,.27,1,0,48],
+  [111.393,111.426,stampX,.07,9.22, stampX,.07,1,0,48],
+  [111.667,112.054,stampX,.07,11.77, stampX,.07,1,0,48],
+  [112.345,112.345,42.69,-.23,10.39,42,.03,1.86,.21,51],
 ];
-const flight=new T.CubicInterpolant(marks.map(k=>k[0]),marks.flatMap(k=>k.slice(1)),8);
 const strikes=[95.433,97.949,98.508,100.041,104.654,105.153,106.209,109.856,110.239,110.82,111.393];
 function pose(cam:T.PerspectiveCamera,t:number,kick:number){
-  const [x,y,z,u,v,w,bank,lens]=flight.evaluate(t);
-  const a=t-strikes.reduce((last,hit)=>hit<=t?hit:last,0),jolt=sin(71*a)*Math.exp(-a*13);
-  cam.position.set(x,y+.142*jolt,z);cam.lookAt(u,v,w);cam.rotateZ(bank+.011*jolt);
-  cam.fov=lens-.91*kick;cam.updateProjectionMatrix();
+  const index=marks.findIndex(key=>key[0]>t);
+  const a=marks[index<0?marks.length-1:Math.max(0,index-1)],b=marks[index]??a;
+  const f=b===a?0:Math.min(1,Math.max(0,(t-a[1])/(b[0]-a[1])));
+  // Fast traverse, hydraulic brake, short damped stop. Only the mechanical
+  // strokes overshoot, never the hand-off from the inspection cassette.
+  const k=f*f*f*(10+f*(-15+6*f))+(a[0]<95?0:.033*sin(PI*ramp(.56,1,f)));
+  const axis=(i:number)=>a[i]+k*(b[i]-a[i]);
+  const age=t-strikes.reduce((last,hit)=>hit<=t?hit:last,0);
+  const recoil=sin(65*age)*Math.exp(-age*16)*(t>111.38?1.5:1);
+  cam.position.set(axis(2),axis(3)+.092*recoil,axis(4)+.127*recoil);
+  cam.lookAt(axis(5),axis(6),axis(7));cam.rotateZ(axis(8));
+  cam.fov=axis(9)-.38*kick;cam.updateProjectionMatrix();
+  const travel=Math.hypot(b[2]-a[2],b[3]-a[3],b[4]-a[4]);
+  return Math.min(1,travel*30*f*f*(1-f)*(1-f)/Math.max(.1,b[0]-a[1])/23);
 }
 
 function position(parts:ReturnType<typeof insignia>,t:number){
@@ -82,6 +85,15 @@ function position(parts:ReturnType<typeof insignia>,t:number){
   parts.update(t);
 }
 
+// Reuse one pre-rasterized falloff for every jet on both sides of a die.
+function mistTile(){
+  const tile=document.createElement('canvas');tile.width=tile.height=192;
+  const g=tile.getContext('2d')!,fog=g.createRadialGradient(96,96,0,96,96,96);
+  fog.addColorStop(0,'#c1efff');fog.addColorStop(1,'#b1e7ff00');
+  g.fillStyle=fog;g.fillRect(0,0,192,192);return tile;
+}
+let mist:HTMLCanvasElement|undefined;
+
 // Quench jets follow the die axis even while the camera banks past it.
 function vent(c:Ctx,cam:T.PerspectiveCamera,x:number,age:number,final:boolean){
   const y=final?-1.13:0,z=final?3.91:1.13;
@@ -97,9 +109,7 @@ function vent(c:Ctx,cam:T.PerspectiveCamera,x:number,age:number,final:boolean){
     const q=age-.076*hash2(i,2);if(q<=0||q>=.33)continue;
     const speed=hash2(i,s+8),drift=hash2(i,13)-.5,r=.034+q*(.62+speed);
     const u=s*((final?2.65:1.54)+q*(3.4+9*speed)),v=q*drift*2.8-3.26*q*q;
-    const puff=c.createRadialGradient(u,v,0,u,v,r);
-    puff.addColorStop(0,'#c1efff');puff.addColorStop(1,'#b1e7ff00');
-    c.fillStyle=puff;c.globalAlpha=.19*(1-ramp(.04,.33,q));c.fillRect(u-r,v-r,r*2,r*2);
+    c.globalAlpha=.19*(1-ramp(.04,.33,q));c.drawImage(mist??=mistTile(),u-r,v-r,r*2,r*2);
   }
   c.restore();
 }
@@ -146,13 +156,12 @@ function build(){
       return;
     }
     const {kick,drive}=rhythm(t);
-    works.update(t,drive,kick);position(parts,t);words(t);pose(cam,t,kick);
+    works.update(t,drive,kick);position(parts,t);words(t);
+    const speed=pose(cam,t,kick);
     lamp.position.set(cam.position.x+2.2,-2.49,2.83);lamp.intensity=11+kick*25;
     pin.position.set(cam.position.x-2.42,3.25,3.12);pin.intensity=17+kick*9;
     c.save();
-    const rush=(start:number,end:number)=>ramp(start,start+.13,t)*(1-ramp(end-.13,end,t));
-    const span=offlineExposure ? .005*Math.max(rush(94.48,95.08),rush(96.5,97.31),rush(97.42,97.91),
-      rush(98.08,98.52),rush(100.05,100.82),rush(102.78,103.39),rush(104.67,105.13),rush(106.24,107.17)):0;
+    const span=offlineExposure ? .0055*speed : 0;
     if(span>.0003){
       let weight=0;
       for(let j=3;j>0;j--)for(const s of [-1,1]){

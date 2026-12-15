@@ -3,6 +3,7 @@ import { tau } from '../spectrum';
 import { hash2 } from '../util';
 import { ramp } from '../sugar/design';
 import { Facets, polar } from './geometry';
+import { passage } from './passage';
 import { catwalk } from './catwalk';
 
 const {cos,sin,PI}=Math;
@@ -18,12 +19,14 @@ function loggia(parent:T.Group,outer:boolean){
   const height=outer?7.48:5.64,top=height-.72,opening=outer?1.54:1.34;
   const phase=outer?.27:.53,baseHeight=outer?14.57:5.82;
   const stonework=outer?brick:stone;
+  const level=(angle:number)=>outer&&Math.abs(angle-3.54)<.32?7.21:baseHeight;
+  passage(parent,R,bays,phase,level,top);
   for(let i=0;i<bays;i++){
     const a=span*(i+phase),l=a-span/2,h=a+span/2;
     const angle=Math.abs(Math.atan2(sin(a-3.54),cos(a-3.54)));
     const portal=angle<(outer?.32:.2),tower=i%8===0;
     const light=(outer?.86:1)*(.76+.32*cos(2.1+a)+.09*hash2(i,54));
-    const y=outer&&portal?7.21:baseHeight;
+    const y=level(a);
     const p=(x:number,v:number,d=0)=>polar(a+x/R,R+d,y+v);
     const panel=(x:number,w:number,v:number,H:number,d:number,clr:string,gain=1)=>{
       const u=x-w/2,b=x+w/2;
@@ -31,7 +34,9 @@ function loggia(parent:T.Group,outer:boolean){
       if(d<0)masonry.quad(p(u,v,d),p(u,v),p(u,v+H),p(u,v+H,d),clr,light*.26);
     };
     // Shadow gallery below the open arches, with a stepped spectator bank.
-    panel(0,spanWidth,-10,10,0,stonework,.32);
+    // Leave the undercroft open so the lower passages see beyond this ring.
+    panel(0,spanWidth,-1.11,1.11,0,stonework,.32);
+    panel(half,.57,-12,10.89,0,stonework,.29);
     for(let step=0;step<6;step++){
       const rr=R-4.98+step*.79;
       const seat=y-2.63+.39*step;
@@ -73,8 +78,7 @@ function loggia(parent:T.Group,outer:boolean){
     panel(half,.34,0,top,-.33,pearl,.88);
     panel(half,.89,rise-.18,.18,-.4,pearl,1.17);
     panel(half,.96,top-.51,.34,-.42,pearl,1.15);
-    panel(0,spanWidth,0,top,1.63,night,.8);
-    lamps.push(new T.Matrix4().makeRotationY(a).setPosition(p(0,top*.47,1.52)));
+    lamps.push(new T.Matrix4().makeRotationY(a).setPosition(p(0,.17,.44)));
     delays.push((a/tau+.04)%1+(outer?.43:.23));
     if(outer&&tower&&!portal){
       panel(0,spanWidth*.91,top+.91,1.14,0,stonework);
@@ -120,17 +124,18 @@ function loggia(parent:T.Group,outer:boolean){
       }
     }
   }
-  if(!outer)catwalk(parent,R,baseHeight+top+.91,bays,false,phase);
+  const leads=outer?null:catwalk(parent,R,baseHeight+top+.91,bays,false,phase);
   masonry.mesh(parent,outer?'Summa cavea • 64 bays':'Media cavea • 50 bays');
   shade.mesh(parent,outer?'Velarium • silk gores':'Standards');
   if(cables.length){
     const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(cables,3));
     parent.add(new T.LineSegments(g,new T.LineBasicMaterial({color:gilt})));
   }
-  const windows=new T.InstancedMesh(new T.PlaneGeometry(2*opening+.31,top*.94),new T.MeshBasicMaterial({side:T.DoubleSide,fog:false}),bays);
+  const windows=new T.InstancedMesh(new T.BoxGeometry(2*opening-.06,.12,.2),new T.MeshBasicMaterial({side:T.DoubleSide,fog:false}),bays);
   lamps.forEach((m,i)=>windows.setMatrixAt(i,m));parent.add(windows);
   const base=new T.Color('#16131e'),burn=new T.Color(outer?'#ff6434':'#ffb253'),color=new T.Color();
   return (t:number,kick:number)=>{
+    leads?.(t,kick);
     const power=(1-ramp(156.59,158.39,t))*(outer?.55:.77);
     for(let i=0;i<bays;i++){
       const time=(t-152.108)*1.48-delays[i];

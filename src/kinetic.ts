@@ -26,8 +26,7 @@ function spectrumRule(c:Ctx,x:number,y:number,w:number,h:number,progress:number)
 
 // The second chorus uses the sung words as the composition. Do not add a
 // second karaoke line here: each row is built directly from the same word cues.
-export function chorus(c:Ctx,t:number) {
-  const index=t<167.741?16:t<174.01?17:t<180.069?18:19;
+export function chorus(c:Ctx,t:number,index=t<167.741?16:t<174.01?17:t<180.069?18:19) {
   const line=LINES[index], a=t-line.start, age=(i:number)=>t-line.words[i].start;
   const loud=index>=18, odd=index%2===1, light=index===17 || index===18;
   const bg=light?paper:ink, fg=light?ink:paper, accent=odd?'#2581f5':signal;
