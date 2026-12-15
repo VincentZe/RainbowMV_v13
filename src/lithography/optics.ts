@@ -39,7 +39,8 @@ function diaphragm(head:T.Group){
     k.bolt(-.164,0,.276,.05);k.finish();return jaw;
   });
   return (t:number)=>{
-    const arm=.25*ramp(186.7,186.87,t)+.28*ramp(187.03,187.12,t)+.22*ramp(187.41,187.5,t)+.25*ramp(187.61,187.7,t);
+    const dt=t-arrivals[1];
+    const arm=.53*ramp(-.018,.08,dt)+.28*ramp(.104,.178,dt)+.19*ramp(.231,.312,dt);
     const open=ramp(188.24,gateOpen,t);
     cage.rotation.z=.34*arm-.83*ramp(188.22,188.69,t);
     for(const jaw of clamps)jaw.position.x=1.93-.64*arm+.72*open;
@@ -152,7 +153,7 @@ function rack(world:T.Group){
   k.block(0,1,-12.72,48,28,1,black);
   k.block(0,12.4,-2,43,1,23,oxide);
   for(const sx of [-1,1]){
-    const enclosure=node(world,sx<0?-26.4:22.5,3,0);enclosure.rotation.y=-sx*PI/2;
+    const enclosure=node(world,sx<0?-path[0].x-1.4:22.5,3,0);enclosure.rotation.y=-sx*PI/2;
     const panel=machining(enclosure);
     panel.block(0,0,-.43,24,17,.62,black);
     for(let j=-5;j<=5;j++){

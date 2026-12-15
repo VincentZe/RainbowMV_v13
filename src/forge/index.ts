@@ -6,7 +6,7 @@ import { flightRenderer, offlineExposure } from '../starFlight';
 import { cos, PI, ramp, sin, tau } from '../sugar/design';
 import { W, H, hash2 } from '../util';
 import { insignia } from './emblem';
-import { mill, bendX, glazeX, stampX } from './mill';
+import { mill, bendX, glazeX, stampX, jawStops } from './mill';
 import { lettering } from './lettering';
 
 // Each mark specifies arrival, release and a locked view of the die. Moves
@@ -36,7 +36,7 @@ const marks=[
   [104.085,104.359,28.81,1.18,5.98, 28.5,2.32,1,0,48],
   [104.637,104.899,25.63,1.67,7.61, 25.63,.99,1,0,48],
   [105.156,105.43,30.25,1.67,7.61, 30.25,.99,1,0,48],
-  [105.692,105.829,26.85,.19,10.53, 26.85,.19,1,0,48],
+  [105.692,105.968,28,.19,11.98, 28,.19,1,0,48],
   [106.209,106.301,glazeX,.19,6.83, glazeX,.19,1,0,48],
   // Follow the shuttle. The final vertical move is driven by the hammer.
   [107.146,107.457,45.32,2.59,6.83, 43.72,2.59,1,0,48],
@@ -51,7 +51,7 @@ const marks=[
   [111.667,112.054,stampX,.07,11.77, stampX,.07,1,0,48],
   [112.345,112.345,42.69,-.23,10.39,42,.03,1.86,.21,51],
 ];
-const strikes=[95.433,97.949,98.508,100.041,104.654,105.153,106.209,109.856,110.239,110.82,111.393];
+const strikes=[95.433,97.949,98.508,100.041,...jawStops,109.856,110.239,110.82,111.393];
 function pose(cam:T.PerspectiveCamera,t:number,kick:number){
   const index=marks.findIndex(key=>key[0]>t);
   const a=marks[index<0?marks.length-1:Math.max(0,index-1)],b=marks[index]??a;
@@ -64,6 +64,17 @@ function pose(cam:T.PerspectiveCamera,t:number,kick:number){
   const recoil=sin(65*age)*Math.exp(-age*16)*(t>111.38?1.5:1);
   cam.position.set(axis(2),axis(3)+.092*recoil,axis(4)+.127*recoil);
   cam.lookAt(axis(5),axis(6),axis(7));cam.rotateZ(axis(8));
+  // A lateral jolt at each stop, followed by an axial hit at the join.
+  for(const [i,hit] of jawStops.entries()){
+    const d=t-hit;
+    if(d<0||d>.38)continue;
+    const slam=i===2,sign=i===0?1:-1,decay=Math.exp(-d*14.3);
+    const force=decay*sin(102*d),ring=decay*sin(149*d);
+    cam.translateX(sign*(slam?.066:.168)*force);
+    cam.translateY((slam?.169:.063)*ring);
+    cam.translateZ((slam?.552:.229)*force);
+    cam.rotateZ((slam?.025:.014)*sign*ring);
+  }
   cam.fov=axis(9)-.38*kick;cam.updateProjectionMatrix();
   const travel=Math.hypot(b[2]-a[2],b[3]-a[3],b[4]-a[4]);
   return Math.min(1,travel*30*f*f*(1-f)*(1-f)/Math.max(.1,b[0]-a[1])/23);
@@ -121,13 +132,23 @@ function sparks(c:Ctx,t:number,cam:T.PerspectiveCamera){
     const x=k===0?0:k<4?bendX:k<7?glazeX:stampX;
     const final=k===strikes.length-1;
     if(final||k===3||k===6)vent(c,cam,x,a,final);
-    const point=new T.Vector3(x+(k===1||k===4?-1:k===2||k===5?1:0),final?-1.13:k===2?-1.31:0,final?3.9:1.17).project(cam);
+    const pad=k===4?-1:k===5?1:0;
+    const point=new T.Vector3(x+(pad?1.86*pad:k===1?-1:k===2?1:0),final?-1.13:k===2?-1.31:-.38*pad,final?3.9:1.17).project(cam);
     const px=(1+point.x)*W/2,py=(1-point.y)*H/2;
+    if(k===6&&a<.18){
+      // A thin seam flash is squeezed out vertically from between the dies.
+      c.save();c.translate(px,py);c.scale(.079+.26*a,1);
+      const slit=c.createRadialGradient(0,0,0,0,0,632);
+      slit.addColorStop(0,'#fff9e9');slit.addColorStop(.36,'#ffca7c');slit.addColorStop(1,'#ff521900');
+      c.globalAlpha=1-ramp(.02,.18,a);c.fillStyle=slit;c.fillRect(-632,-632,1264,1264);c.restore();
+    }
     const fog=c.createRadialGradient(px,py,0,px,py,final?1120:610);
     fog.addColorStop(0,'#ffce8b');fog.addColorStop(.32,'#ff47156e');fog.addColorStop(1,'#ff321100');
     c.globalAlpha=Math.exp(-11*a);c.fillStyle=fog;c.fillRect(0,0,W,H);
     for(let j=0;j<(final?238:74);j++){
-      const b=hash2(j,k+17),angle=tau*hash2(j,k),speed=(final?4400:2880)*(.19+.81*b);
+      const b=hash2(j,k+17),spread=hash2(j,k);
+      const angle=k===6?(j%2?.5:-.5)*PI+(spread-.5)*.89:tau*spread;
+      const speed=(final?4400:k===6?4870:2880)*(.19+.81*b);
       const d=40+speed*a,len=(14+b*81)*(1-ramp(.14,.49,a));
       const u=px+d*cos(angle),v=py+d*sin(angle)+1341*a*a;
       c.globalAlpha=1-ramp(.05,.19+.35*b,a);c.beginPath();c.moveTo(u,v);

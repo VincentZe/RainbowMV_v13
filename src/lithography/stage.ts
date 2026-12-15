@@ -1,13 +1,13 @@
 import * as T from 'three';
 import { machining, node, black, oxide, steel, nickel, copper, aqua } from '../machining';
-import { PI, cos, sin, tau, ramp, silk } from '../sugar/design';
+import { PI, cos, sin, tau, ramp } from '../sugar/design';
 import { lerp } from '../util';
-import { across, pitch, last, intensity, waferHit } from './path';
+import { intensity, waferHit } from './path';
+import { silicon, exitX } from './silicon';
 
 // Stage reversal times are drum transients. The fast fill section makes
 // shorter strokes, then the whole chuck leaves the column for inspection.
 const turns=[waferHit,194.594,195.358,196.126,196.906,197.469,197.86,198.255,198.621,199.006,199.409,199.792,200.153,200.738,201.508];
-export const exitX=-12.8;
 function traverse(t:number){
   const i=turns.findIndex(at=>at>t);
   if(i===0)return {x:0,row:0,power:1};
@@ -17,56 +17,12 @@ function traverse(t:number){
   return {x:sign*lerp(-reach(i-1),reach(i),u),row:i-1+ramp(.81,1,u),power:.26+.74*sin(u*PI)};
 }
 
-// At the overhead mark a world unit subtends 144 pixels. Each of the
-// six exposed arcs continues directly into a group of strings in the coda.
 function resist(chuck:T.Group){
-  const step=-across(last-1,1,new T.Vector3()).x*pitch;
-  const uniforms={clock:{value:0},row:{value:0},power:{value:0},head:{value:new T.Vector2()},
-    spacing:{value:step},inks:{value:silk.map(c=>new T.Color(c))},develop:{value:0}};
-  const mat=new T.ShaderMaterial({uniforms,
-    vertexShader:`varying vec2 xy;varying vec3 eye;
-      void main(){xy=position.xy;vec4 p=modelViewMatrix*vec4(position,1.);eye=normalize(-p.xyz);gl_Position=projectionMatrix*p;}`,
-    fragmentShader:`varying vec2 xy;varying vec3 eye;uniform float clock,row,power,develop;uniform vec2 head;
-      uniform float spacing;uniform vec3 inks[6];
-      float line(float x,float w){float aa=max(.002,fwidth(x)*.6);return 1.-smoothstep(w-aa,w+aa,abs(x));}
-      void main(){
-        vec2 p=xy,uv=p*144.,cell=p*vec2(1.6,2.18),id=floor(cell),q=abs(fract(cell)-.5);
-        float n=fract(sin(dot(id,vec2(17.71,23.93)))*431.457);
-        float edge=max(q.x,q.y),mirror=dot(eye,normalize(vec3(.37,.81,.45)));
-        vec3 base=vec3(.021,.026,.061)+.12*pow(abs(mirror),8.);
-        vec3 tint=.53+.47*cos(vec3(-.8,.9,2.6)+p.x*.62+p.y*.32+mirror*6.+n*.35);
-        float dies=line(edge-.469,.012)+.34*line(edge-.409,.009)+.18*line(edge-.27,.013);
-        float wires=.34*line(fract(q.x*18.)-.5,.084)*step(.29,q.y)+.36*line(fract(q.y*14.)-.5,.092)*step(.34,q.x);
-        float scan=(p.y+3.05)*2.18;
-        float dir=mod(floor(row),2.)*2.-1.;
-        float trail=smoothstep(-.32,.17,(head.x-p.x)*dir);
-        float exposed=smoothstep(-.49,.49,floor(row)-scan+trail)*smoothstep(193.79,193.93,clock);
-        vec3 col=base+tint*(.079+exposed*.24+n*.049)*(dies+wires+.43);
-        col+=vec3(.18,.12,.36)*line(abs(p.y-head.y),.18)*power*exp(-abs(p.x-head.x)*.59);
-        for(int i=0;i<6;i++){
-          vec2 q=p-head-vec2((2.5-float(i))*spacing,0.);
-          col+=inks[i]*power*(.78*exp(-dot(q,q)*38.)+.041*exp(-dot(q,q)*1.8));
-        }
-        vec2 arc=uv+vec2(0.,217.);float radius=length(arc),lane=(462.-radius)/62.;
-        float phase=atan(arc.y,arc.x)/3.14159;
-        if(lane>=0.&&lane<6.&&arc.y>=0.){
-          float band=floor(lane);vec3 ink=inks[int(band)];
-          float amount=smoothstep(-.05,.07,develop-band-1.+phase);
-          float trace=line(fract(lane*6.)-.5,.071);
-          col+=ink*(.12+.73*exposed)*trace;
-          col=mix(col,ink+vec3(.78)*exp(-abs(develop-band-1.+phase)*21.),amount);
-        }
-        gl_FragColor=vec4(col,1.);
-        #include <colorspace_fragment>
-      }`});
+  const mat=silicon(true),u=mat.uniforms;
   chuck.add(new T.Mesh(new T.CircleGeometry(4.61,144),mat));
-  return (t:number,x:number,y:number,row:number,power:number)=>{
-    uniforms.clock.value=t; uniforms.head.value.set(-x,-y);uniforms.row.value=row;
-    uniforms.power.value=power*ramp(waferHit-.02,waferHit,t)*intensity(t);
-    uniforms.develop.value=0;
-    const hits=[201.508,202.081,202.468,203.047,203.611,204.214,204.86];
-    for(let j=0;j<6;j++)uniforms.develop.value+=ramp(hits[j]-.05,hits[j+1],t);
-    uniforms.develop.value+=.1*ramp(204.84,205.08,t);
+  return (t:number,row:number,power:number)=>{
+    u.clock.value=t;u.row.value=row;
+    u.power.value=(.76+.31*power)*ramp(waferHit-.02,waferHit,t)*intensity(t);
   };
 }
 
@@ -114,7 +70,7 @@ export function stage(world:T.Scene){
     const {x,row,power}=traverse(t),exit=ramp(201.69,203.25,t);
     truck.position.x=x-exitX*exit;
     chuck.position.y=(3.05-row*.457)*ramp(193.84,194.19,t)*(1-exit);
-    print(t,x,chuck.position.y,row,power);
+    print(t,row,power);
     return {x,power};
   };
 }

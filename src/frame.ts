@@ -49,14 +49,16 @@ export function renderFrame(ctx: Ctx, t: number) {
   if(scene.id==='city'||scene.id==='decor')vignetteAlpha=.13+.11*smooth((t-72.01)/1.44);
   if(scene.id==='release')vignetteAlpha=.24-.11*smooth((t-snap)/(bookStart-snap));
   if(scene.id==='device')vignetteAlpha=.13+.11*smooth((t-36.07)/.34);
-  ctx.globalAlpha=vignetteAlpha;
+  if(t>219.66)vignetteAlpha-=.11*smooth((t-219.66)/1.7);
+  const finish=1-smooth((t-221.9)/2.1);
+  ctx.globalAlpha=vignetteAlpha*finish;
   ctx.drawImage(vignette, 0, 0);
   const f = Math.floor(t * 24);
   const tile = grainTiles[f % grainTiles.length];
   const pat = ctx.createPattern(tile, 'repeat')!;
   pat.setTransform(new DOMMatrix().translate(Math.floor(hash2(f, 1) * 256), Math.floor(hash2(f, 2) * 256)));
   ctx.globalCompositeOperation = 'overlay';
-  ctx.globalAlpha = 0.055;
+  ctx.globalAlpha = 0.055*finish;
   ctx.fillStyle = pat; ctx.fillRect(0, 0, W, H);
   ctx.restore();
   return scene.id;

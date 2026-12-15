@@ -5,6 +5,20 @@ import { indexer, crossSlide, pressGuides, collars } from './drives';
 import { lerp } from '../util';
 
 export const bendX=14, glazeX=28, stampX=42;
+export const jawStops=[104.654,105.153,106.209] as const;
+
+// The carriages accelerate into the stops. Only their return is eased.
+// A unilateral bounce keeps the leading edges from interpenetrating.
+function glazeGap(t:number,j:number){
+  const hit=jawStops[j],clamp=jawStops[2],age=Math.max(0,t-hit),contact=Math.max(0,t-clamp);
+  const enter=ramp(hit-.44,hit+.18,t);
+  const catchup=t<hit?enter**2/ramp(hit-.44,hit+.18,hit)**2:1;
+  const pull=1.67*ramp(hit+.053,105.72,t);
+  const feed=1.86+pull+.204*Math.exp(-age*16)*Math.max(0,sin(48*age));
+  const close=Math.min(1,Math.max(0,(t-105.732)/(clamp-105.732)));
+  const strike=feed*(1-close**1.87)+.263*Math.exp(-contact*15)*Math.abs(sin(43*contact));
+  return lerp(lerp(3.76,strike,catchup),3.76,ramp(clamp+.14,106.92,t));
+}
 export function group(parent:T.Object3D,x=0,y=0,z=0){
   const g=new T.Group();g.position.set(x,y,z);parent.add(g);return g;
 }
@@ -254,7 +268,7 @@ export function mill(world:T.Object3D){
       const s=j?1:-1;
       let gap=0;
       if(!i)gap=2.18-1.36*stroke(97.56+.52*j,97.95+.55*j,98.48+.55*j)-.58*stroke(99.06,99.43,99.84);
-      else if(i===1)gap=3.76-1.9*stroke(104.12+.44*j,104.63+.5*j,106.09)-3.76*stroke(105.73,106.209,106.92);
+      else if(i===1)gap=glazeGap(t,j);
       else gap=5.12-2.98*stroke(107.15+.47*j,107.72+.47*j,109.46)-3.14*ramp(109.38,109.86,t)-1.98*ramp(110.31,110.82,t)+2.18*ramp(111.39,111.553,t)+3.02*ramp(112.092,112.248,t);
       // Fold idle jaws back into the side rails so the carriage can pass.
       const park=i===0?ramp(100.14,100.45,t):i===1?1-ramp(100.37,100.67,t)+ramp(106.36,106.75,t):1-ramp(106.97,107.43,t);

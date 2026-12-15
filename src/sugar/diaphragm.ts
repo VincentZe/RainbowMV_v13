@@ -50,7 +50,16 @@ function race(parent:T.Group,upper:boolean){
   // Each end is carried by the same vertical slide, but the supply rails
   // dogleg out to three distinct levels instead of forming a flat sign.
   for(const side of [-1,1]){
-    const endX=side*(upper?1:-1)<0?38:14.6;
+    // Both banks continue past the oblique sightline. A shared gland joins
+    // the curved feed to the long service bus at the edge of the press.
+    const endX=39;
+    k.block(side*14.55,2.32,-.47,1.19,4.26,1.38,iron);
+    k.block(side*14.55,2.32,.218,.87,4.08,.12,steel);
+    for(const d of [-1,1]){
+      k.rod(side*14.55,2.32+d*1.82,.318,.213,.19,black);
+      k.bolt(side*14.55,2.32+d*1.82,.431,.134);
+      k.block(side*(14.55+d*.531),2.32,.273,.091,4.06,.18,bronze);
+    }
     const length=endX-6.55,mid=side*(endX+6.55)/2;
     const profile=[[4.17,.04],[7.36,.04],[7.36,2.92],[6.92,3.36],[5.1,3.36],[4.18,2.46],[3.86,2.46]];
     c.plate(profile.map(([x,y])=>[side*x,y]),-.69,.64,steel,[[side*5.61,2.46,.48]]);
@@ -83,9 +92,16 @@ function race(parent:T.Group,upper:boolean){
       k.cable(feed,.105,col);
       feeds.push(new T.CatmullRomCurve3(feed.map(p=>new T.Vector3(...p))));
       k.rod(side*4.86,y,.328,.177,.41,alloy,'x');
-      if(endX>14.6)k.rod(side*(14.5+endX)/2,end,.17,.105,endX-14.5,col,'x');
+      k.rod(side*(14.5+endX)/2,end,.17,.105,endX-14.5,col,'x');
+      k.rod(side*14.55,end,.17,.327,1.33,dark,'x');
+      for(const d of [-1,1]){
+        k.rod(side*(14.55+d*.68),end,.17,.253,.23,alloy,'x');
+        k.rod(side*(14.55+d*.84),end,.17,.179,.105,bronze,'x');
+      }
+      k.block(side*14.55,end,.499,.65,.059,.032,col,0,true);
       for(let n=0;8.4+j*.38+n*1.6<endX;n++){
         const u=side*(8.4+j*.38+n*1.6);
+        if(Math.abs(Math.abs(u)-14.55)<1.09)continue;
         k.block(u,end,.02,.32,.71,.76,steel);
         k.block(u,end,.403,.235,.411,.054,black);
         k.block(u,end,.448,.085,.273,.044,col,0,true);

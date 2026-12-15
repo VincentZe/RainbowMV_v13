@@ -11,12 +11,14 @@ import { arena } from './arena';
 import { forge } from './forge';
 import { reactor } from './reactor';
 import { lithography } from './lithography';
+import { compute } from './compute';
+import { handover } from './lithography/silicon';
 import { coda } from './coda';
 import { type, six } from './spectrum';
 
 export const U = {
   hall: 87.7475, gate: 94.467, derail: 112.3465, seq: 124.65,
-  reactor: bridge, vortex: 136.95, reprise: 149.25, chorus: 161.5445, outro: 186.1435, end: 229.974,
+  reactor: bridge, vortex: 136.95, reprise: 149.25, chorus: 161.5445, outro: 186.1435, end: 233.25,
 };
 
 // =====================================================================
@@ -99,8 +101,13 @@ export const SCENES3: Scene[] = [
   { id: 'voice-4', start: 180.069, end: 186.44, draw: arena },
   { id: 'optics', start: 186.44, end: 193.835, draw: lithography },
   { id: 'exposure', start: 193.835, end: 201.508, draw: lithography },
-  { id: 'wafer', start: 201.508, end: 206.136, draw: lithography },
-  { id: 'unroll', start: 206.136, end: 212.258, draw: coda },
-  { id: 'reduction', start: 212.258, end: 215.335, draw: coda },
-  { id: 'sign-off', start: 215.335, end: U.end, draw: coda },
+  { id: 'wafer', start: 201.508, end: handover, draw: lithography },
+  { id: 'chip-package', start: handover, end: 206.708, draw: compute },
+  { id: 'server', start: 206.708, end: 209.205, draw: compute },
+  { id: 'rack', start: 209.205, end: 212.258, draw: compute },
+  { id: 'data-hall', start: 212.258, end: 215.335, draw: compute },
+  { id: 'service-deck', start: 215.335, end: 219.038, draw: compute },
+  { id: 'homecoming', start: 219.038, end: 222.24, draw: coda },
+  { id: 'cloud-layer', start: 222.24, end: 223.999, draw: coda },
+  { id: 'claudsdale', start: 223.999, end: U.end, draw: coda },
 ];

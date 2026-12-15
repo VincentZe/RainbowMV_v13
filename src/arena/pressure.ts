@@ -4,6 +4,7 @@ import {ramp} from '../sugar/design';
 import {lerp,clamp} from '../util';
 import {type Rail,type Lip,vertex} from './ribbon';
 import {vocal} from './vocal';
+import {rimLight,type Projection} from './runoff';
 import {finalFlash} from './impact';
 
 // Rasterise only the flat ink once. Leave room for the outline; the mesh
@@ -35,17 +36,18 @@ function impression(label:string){
 function inkMaterial(){
   return new T.ShaderMaterial({transparent:true,depthWrite:false,depthTest:false,side:T.DoubleSide,forceSinglePass:true,
     uniforms:{ink:{value:null as T.CanvasTexture|null},size:{value:new T.Vector2()},pad:{value:new T.Vector2()},
-      phase:{value:0},force:{value:0},opacity:{value:0},trail:{value:0},lip:{value:0}},
+      washMix:{value:0},lamp:{value:new T.Vector2()},spread:{value:1},phase:{value:0},force:{value:0},opacity:{value:0},trail:{value:0},lip:{value:0}},
     vertexShader:`varying vec2 st;
       void main(){st=vec2(uv.x,1.-uv.y);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`varying vec2 st;uniform sampler2D ink;uniform vec2 size,pad;
-      uniform float phase,force,opacity,trail,lip;
+      uniform float phase,force,opacity,trail,lip,washMix;
       float hash(float n){return fract(sin(n*37.79+72.13)*4727.851);}
       float notch(float q,float seed){
         float i=floor(q)+seed,f=fract(q),k=hash(i),h=.23+.51*hash(i+15.);
         return min(f/h,(1.-f)/(1.-h))*(k*k*1.74-.32)*(.8+.28*sin(phase*(.6+k)+i));
       }
       vec4 sampleInk(vec2 p){return texture2D(ink,pad+p*(1.-2.*pad));}
+      ${rimLight}
       void main(){
         float y=(lip<0.?1.-st.y:st.y)*size.y;
         float heat=exp(-abs(y)*.022),tip=smoothstep(.86,1.04,st.x);
@@ -57,7 +59,7 @@ function inkMaterial(){
         vec3 cold=mix(vec3(.98,.98,1.),vec3(.54,.91,1.),.77*heat);
         vec3 color=mix(vec3(.035,.03,.12),lip<0.?warm:cold,face.r);
         float a=face.a;
-        if(a<.99){
+        if(a<.99&&washMix<1.){
           vec2 depth=vec2(trail*(.33+.67*clamp(st.x,0.,1.)),lip*trail*.14)/size;
           for(int i=1;i<=14;i++){
             float q=float(i)/14.;
@@ -68,6 +70,12 @@ function inkMaterial(){
               color=mix(tint,color,a);a=1.;break;
             }
           }
+        }
+        if(washMix>0.){
+          vec4 fan=wash(uv);
+          float alpha=mix(a,fan.a,washMix);
+          color=mix(color*a,fan.rgb*fan.a,washMix)/max(alpha,.0001);
+          a=alpha;
         }
         gl_FragColor=vec4(color,a*opacity);
       }`});
@@ -84,7 +92,7 @@ function banner(group:T.Group,index:number){
 }
 export type Contact={lip:Lip,left:number,right:number,height:number,heat:number,seed:number,age:number};
 
-export type Impressions={contacts:Contact[],factory?: (u:number,v:number)=>{x:number;y:number}};
+export type Impressions={contacts:Contact[],cast?:Projection};
 
 export function pressure(group:T.Group){
   const slots:ReturnType<typeof banner>[]=[];
@@ -92,6 +100,7 @@ export function pressure(group:T.Group){
   return (r:Rail,beat:ReturnType<typeof rhythm>):Impressions=>{
     const {t,side,clear}=r,second=t>=181.1,notes=vocal[second?3:2];
     let count=0;contacts.length=0;
+    let cast:Projection|undefined;
     const impact=.64*beat.kick+.36*beat.snare;
     const engaged=ramp(177.68,177.93,t);
     const hit=(i:number,d=.12)=>ramp(notes[i]-.007,notes[i]+d,t);
@@ -107,6 +116,8 @@ export function pressure(group:T.Group){
       const drag=(side*70+19)*Math.tanh(age-.42)+impact*14+exit**3*482;
       const lagStart=enter*(1-ramp(.09,.22,age));
       const left=x0+drag-wake**2*185-26*lagStart,right=x1+drag-wake**2*width*.52;
+      const wash=i===3&&!second?r.wash:0;
+      u.washMix.value=wash;
       u.ink.value=plate;u.size.value.set(width,h);u.pad.value.set(20/plate.image.width,20/354);
       u.opacity.value=alpha;u.lip.value=lip;u.phase.value=(t-175)*16;
       u.trail.value=Math.min(113,width*.105)*(1+.8*push+1.7*exit);
@@ -119,11 +130,18 @@ export function pressure(group:T.Group){
         const rise=1+.11*flick+.033*impact-.65*lag-.28*exit;
         const hinge=lag*(.42+.28*Math.sin(twist))*(front-.5);
         const k=r.scale(s),bank=.084+.133*ramp(405,1136,s)+.12*side;
-        const lean=lerp(.12,bank,engaged)+lag*(.62+.24*Math.cos(twist))+.41*exit;
-        const anchor=lerp(494+lip*35+32*Math.sin(.0037*s+t*3.6),curved,engaged);
+        const lean=lerp(.12-.11*wash,bank,engaged)+lag*(.62+.24*Math.cos(twist))+.41*exit;
+        const anchor=lerp(494+lip*35+32*(1-.94*wash)*Math.sin(.0037*s+t*3.6),curved,engaged);
         const base=lift*(1-.79*lag)+10+hinge*h+exit**3*(small?34:83)+lagStart*(1-front)*12;
         const thickness=lerp(1,k,engaged)*(1-.097*clear-.045*r.bank);
         return {s,base,lean,thickness,anchor,rise,lag,z:r.depth(s)*(1+.36*lag)};
+      }
+      if(wash>0){
+        const mid=column(.5),top=mid.anchor+mid.base*mid.thickness;
+        const w=right-left,height=h*mid.rise*mid.thickness;
+        cast={ink:plate,x:left,y:top,w,h:height,amount:wash*alpha};
+        u.lamp.value.set((r.ox-left)/w,(r.oy-top)/height);
+        u.spread.value=r.spread*height/w;
       }
       for(let a=0;a<=nx;a++){
         const {s,base,lean,thickness,anchor,rise,lag,z}=column(1.5*a/nx-.24);
@@ -135,12 +153,6 @@ export function pressure(group:T.Group){
       }
       p.needsUpdate=true;
       if(!small&&engaged>0)contacts.push({lip,left,right,age,height:h,heat:clamp(engaged*alpha*(.87+.44*push)*ramp(120,179,h)),seed:i});
-      // Hit the same point on the upright glyph as it settles and banks.
-      if(i===3&&!second)return (q:number,v:number)=>{
-        const {s,base,lean,thickness,anchor,rise}=column(q);
-        const y=(base+v*h*rise)*thickness;
-        return {x:s+y*lean,y:anchor+y};
-      };
     }
     // Clear the upper row a frame before the large type unfurls. The
     // incoming words still use their original vocal onsets.
@@ -151,7 +163,7 @@ export function pressure(group:T.Group){
     word(0,'IN',-1,lerp(713,412,the),lerp(1138,554,the),lerp(255,92,the),notes[4],name*(top+26));
     word(1,'THE',-1,594,849,92,notes[4],name*(top+26));
     word(2,'RAINBOW',-1,second?296:402,second?1545:1459,top,notes[4]);
-    const factory=word(3,'FACTORY',1,second?406:451,second?1639:1501,252,notes[4]);
+    word(3,'FACTORY',1,second?406:451,second?1639:1501,252,notes[4]);
     const answer=hit(5,.166),size=lerp(246,214,clear),row=(size+37)*big;
     word(4,'WHERE',-1,lerp(510,398,answer),lerp(1395,749,answer),lerp(225,119,answer)-24*big,reply,row);
     word(5,second?'NOT':'ALL',-1,790,second?1051:972,119-24*big,reply,row);
@@ -165,6 +177,6 @@ export function pressure(group:T.Group){
     word(second?9:10,second?'GETS':'COME',-1,413,1330,274,end);
     word(second?10:11,second?'THROUGH':'TRUE',1,second?286:659,second?1658:1564,second?283:236,end);
     for(;count<slots.length;count++)slots[count].mesh.visible=false;
-    return {contacts,factory};
+    return {contacts,cast};
   };
 }

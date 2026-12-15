@@ -230,8 +230,86 @@ function inlet(world:T.Scene){
   cast.finish();k.finish();return root;
 }
 
+// Continuous inlet bay. The rails, recessed cabinet and near guides are
+// at different depths so the camera can skim them at very different speeds.
+function acceleratorBed(world:T.Scene){
+  const bed=node(world,0,path[1].y,0),k=machining(bed);
+  const length=path[0].x-17,mid=17+length/2;
+  k.block(mid,0,-5.24,length,12,.68,black);
+  for(const sign of [-1,1]){
+    const y=sign*1.47;
+    k.block(mid,sign*4.74,-1.81,length+3,.38,9.31,graphite);
+    for(let j=0;j<4;j++)k.rod(mid,sign*4.45,.75-j*.41,.145,length+3,j===1?steel:oxide,'x');
+    k.block(mid,y,-.83,length,.39,.68,graphite);
+    k.rod(mid,y,-.42,.077,length,titanium,'x');
+    k.rod(mid,sign*1.81,-.92,.17,length,steel,'x');
+    k.block(mid,sign*.85,-2.12,length,.052,.07,nickel);
+    k.block(mid,sign*1.28,-.71,length,.024,.087,'#8eafff',0,true);
+  }
+  k.finish();
+  // Batch short sections for frustum culling. Widely spaced, irregular
+  // pairs of guides in the long gallery tighten up near the entrance.
+  const widths=[4.7,8.3,6.2,7.1,10.6,5.2,7.7,5.6,9.4];
+  let wall=17.95-2.59/2;
+  for(let i=0;wall<path[0].x;i++){
+    const width=i<19?2.59:widths[i%widths.length],x=wall+width/2,flip=i%2?1:-1;
+    wall+=width;
+    k.block(x,0,-4.52,width-.03,9.4,.84,graphite);
+    k.block(x+.86,0,-3.86,.47,8.54,.83,steel);
+    k.rod(x+.71,0,-3.39,.067,8.74,nickel,'y');
+    k.block(x+.93,flip*1.2,-3.434,.027,4.8,.021,'#98dfff',0,true);
+    // The reverse wall only comes into view as the camera banks down the
+    // rail. Recess it beyond the full width of the camera truck.
+    if(i>=6){
+      k.block(x,0,6.64,width-.03,9.6,.65,black);
+      k.block(x,0,6.12,.43,9.52,.77,steel);
+      k.rod(x+.25,0,5.83,.091,9.21,nickel,'y');
+      for(const sign of [-1,1]){
+        k.block(x,sign*2.87,5.13,width,.86,2.59,graphite);
+        k.block(x,sign*2.57,3.81,width*.83,.055,.073,sign===flip?'#789dd2':'#ffc084',0,true);
+        k.block(x,sign*1.58,5.67,width,.116,.16,steel);
+        k.block(x+.27,sign*1.33,5.59,.099,1.06,.11,sign===flip?'#ff985f':'#7997f5',0,true);
+        k.block(x,sign*4.6,4.73,width,.31,4.38,oxide);
+      }
+    }
+    if(i>=19){
+      const end=x-width*.5+.44;
+      k.block(end,0,-3.71,.58,9.23,1.06,oxide);
+      k.rod(end-.22,0,-3.19,.076,9.15,titanium,'y');
+      k.block(end,flip*1.19,-3.135,.127,5.35,.04,i%4?'#82adff':'#ffa261',0,true);
+      for(const sign of [-1,1]){
+        const y=sign*(2.52+(i%3)*.24);
+        k.block(x,y,-3.68,width-.71,.62,.65,black);
+        k.block(x+.2,y,-3.337,width*.64,.062,.061,sign===flip?'#e4e8ff':'#6380cc',0,true);
+        if(i%3!==1)continue;
+        k.block(end,sign*2.83,-1.04,.81,2.42,4.81,steel);
+        k.block(end,sign*2.28,1.38,.54,1.12,.15,graphite);
+        k.block(end,sign*1.92,1.47,.42,.099,.054,'#ff9660',0,true);
+      }
+    }
+    k.block(x-.49,0,-3.95,1.31,2.31,.64,oxide);
+    for(let j=0;j<8;j++)k.block(x-.49,(j-3.5)*.25,-3.59,1.12,.061,.135,steel);
+    for(const sign of [-1,1]){
+      const sx=x+.39*sign*flip,y=sign*(1.46+(i%3)*.094);
+      k.block(sx,y,-1.91,.68,.85,3.72,oxide);
+      k.block(sx,y,-.087,.59,.72,.48,steel);
+      k.block(sx,y,.184,.39,.46,.13,black);
+      k.rod(sx,y,.282,.143,.11,nickel);k.bolt(sx,y,.37,.079);
+      k.block(sx-.226,y,.179,.039,.66,.064,i%3?'#9ddbff':'#ff9869',0,true);
+      k.block(sx,sign*2.78,-1.92,1.65,1.8,2.63,steel);
+      if(sign===flip){
+        k.block(sx+.48,sign*1.75,.067,.155,1.35,1.39,graphite);
+        k.block(sx+.48,sign*1.29,.788,.127,.26,.06,titanium);
+        k.block(sx+.48,sign*1.48,.799,.129,.046,.06,'#ff7641',0,true);
+      }
+    }
+    if(i>=18&&(i-18)%5===0)k.finish();
+  }
+  k.finish();return bed;
+}
+
 export function chamber(world:T.Scene){
-  const inletArm=inlet(world);mounts(world);
+  const inletArm=inlet(world),bed=acceleratorBed(world);mounts(world);
   const aisle=node(world,4,0,-1.05);aisle.rotation.y=2.024;
   // The near service panel is removed for the exterior cross section.
   const shell=node(aisle);
@@ -250,5 +328,5 @@ export function chamber(world:T.Scene){
     }
   }
   k.finish();
-  return (inside:boolean)=>{shell.visible=inside;inletArm.visible=!inside;};
+  return (inside:boolean)=>{shell.visible=inside;bed.visible=inletArm.visible=!inside;};
 }

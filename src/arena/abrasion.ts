@@ -1,7 +1,6 @@
 import type { Ctx } from '../draw';
 import type { Rail } from './ribbon';
 import type { Contact,Impressions } from './pressure';
-import { runoff } from './runoff';
 import { six } from '../spectrum';
 import { diamond } from '../starFlight';
 import { ramp } from '../sugar/design';
@@ -79,10 +78,9 @@ function spray(c:Ctx,r:Rail,contact:Contact){
   }
 }
 
-export function abrasion(c:Ctx,r:Rail,{contacts,factory}:Impressions){
-  if(!r.turn&&!factory)return;
+export function abrasion(c:Ctx,r:Rail,{contacts}:Impressions){
+  if(!r.turn)return;
   c.save();c.translate(960,540);c.rotate(-r.roll);c.translate(-960,-540);
-  if(factory)runoff(c,r,factory);
   const light=ramp(.21,.82,r.turn);
   c.globalAlpha=light;
   if(r.ox>-228){

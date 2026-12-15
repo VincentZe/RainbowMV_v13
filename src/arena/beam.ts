@@ -6,6 +6,7 @@ import { diamond } from '../starFlight';
 import { ramp } from '../sugar/design';
 import { hash2, lerp, W, H } from '../util';
 import { returnAngle } from './camera';
+import { drawBack,lensHit,snapAt } from '../lithography/path';
 import { pressure } from './pressure';
 import { railAt,ribbon } from './ribbon';
 import { abrasion } from './abrasion';
@@ -176,15 +177,18 @@ function tracers(root:T.Group){
 export function inletStreaks(c:Ctx,t:number,kick:number,x:number,y:number,angle:number,radius:number){
   const fade=1-ramp(188.29,188.46,t);
   if(!fade)return;
-  const time=t-186.099,lock=ramp(186.46,186.72,t);
+  const lock=ramp(lensHit-.13,lensHit,t),age=t-lensHit;
+  const sprint=ramp(187.316,187.68,t),rise=Math.max(0,Math.min(t,lensHit)-187.316);
+  const time=t-186.099+2.75*rise*(rise+2*Math.max(0,age));
+  const tight=ramp(187.03,187.44,t)*(1-ramp(187.48,187.705,t));
   c.save();c.translate(x,y);c.rotate(angle);c.globalCompositeOperation='lighter';
   for(let j=0;j<134;j++){
     const k=hash2(j,11),v=hash2(j,7),u=hash2(j,17),side=j%2?1:-1;
-    const length=68+v*v*546,wide=j%4===1;
+    const length=(68+v*v*546)*(1+.57*sprint),wide=j%4===1;
     const speed=5200+6150*v;
     const progress=(time*speed/3420+u)%1;
     const dx=2730-progress*3420-x;
-    const h=(wide?102+398*k*k:12+148*k*k)+radius;
+    const h=(wide?102+398*k*k:12+148*k*k)*(1-.52*tight)+radius;
     const altitude=side*(h+(4+8*kick)*Math.sin(time*82+31*v));
     const slope=side*(wide?.04+.06*v:.008+.024*v)*lock;
     const stop=lock*Math.max(0,Math.min(1,(dx+length)/length));
@@ -197,12 +201,43 @@ export function inletStreaks(c:Ctx,t:number,kick:number,x:number,y:number,angle:
     c.beginPath();c.moveTo(tip,altitude+slope*tip);c.lineTo(tail,altitude+slope*tail);c.stroke();
     if(j%4===0&&(!lock||dx>=0))diamond(c,tip,altitude+slope*tip,3+5*v,slope,color,3.2);
   }
-  const star=1-ramp(186.54,186.78,t);
+  // The star is the end of the beam. Only its brightness and apparent
+  // radius change during the chase, never its position relative to the tip.
+  const charge=ramp(186.53,187.38,t),tension=drawBack(t);
+  const snap=ramp(snapAt,lensHit-.02,t);
+  const burst=ramp(-.02,0,age)*(1-ramp(0,.12,age));
+  const star=1-ramp(.006,.102,age);
   if(star>0){
-    const glow=c.createRadialGradient(0,0,0,0,0,327);
+    const size=(97-47*charge+44*sprint+.32*radius+14*kick+111*burst-25*tension)*star;
+    c.save();
+    const glow=c.createRadialGradient(0,0,0,0,0,size*3.31);
     glow.addColorStop(0,'#fff8e9');glow.addColorStop(.21,'#ff776b81');glow.addColorStop(1,'#6333ff00');
-    c.globalAlpha=star;c.fillStyle=glow;c.fillRect(-330,-330,660,660);
-    diamond(c,0,0,(106+48*kick)*star,0,'#ffe2b4',5.3);
+    c.globalAlpha=star;c.fillStyle=glow;c.fillRect(-size*4,-size*4,size*8,size*8);
+    // Streamlines peel away from the accelerated tip. Their width follows
+    // the projected colour spread rather than a fixed screen-space strip.
+    for(let j=0;j<24;j++){
+      const k=hash2(j,83),v=hash2(j,9),side=j%2?1:-1;
+      const strand=side*(32+174*k)*(1-.81*tight+.28*sprint);
+      c.globalAlpha=star*(.21+.56*v)*ramp(186.39,186.7,t);
+      c.lineWidth=1.3+3*k;c.strokeStyle=six[j%6];c.beginPath();c.moveTo(0,0);
+      c.bezierCurveTo(192,strand,252+167*v,strand*.47,1300,strand*(1.22+.34*Math.sin(j+time*18)));c.stroke();
+    }
+    c.globalAlpha=star;
+    diamond(c,0,0,size*.97,0,'#ffaf77',1.53+.38*sprint+.92*snap*(1-burst));
+    diamond(c,0,0,size*.77,0,'#fffdea',1.72+sprint*.44);
+    diamond(c,0,0,size*.17,0,'#fffcea',8+3*sprint+22*burst);
+    c.restore();
+  }
+  if(age>=0&&age<.39){
+    // Material thrown back from the lens travels against the approaching beam.
+    for(let i=0;i<124;i++){
+      const k=hash2(i,23),v=hash2(i,12),p=age/(.105+.283*v);
+      if(p>=1)continue;
+      const a=2.77*(hash2(i,29)-.5),d=(64+574*k)*(1-(1-p)**3);
+      const dx=Math.cos(a)*d,dy=Math.sin(a)*d;
+      c.globalAlpha=(1-p)**1.35;c.strokeStyle=i%3?six[i%6]:'#fff7d9';c.lineWidth=1+3*v;
+      c.beginPath();c.moveTo(dx,dy);c.lineTo(dx*(.72+.27*p),dy*(.72+.27*p));c.stroke();
+    }
   }
   c.restore();
 }
@@ -270,9 +305,10 @@ export function accelerator(){
     rail.updateMatrixWorld();guide(t,travel,.34*focus+.35*turn+.31*side,r.kick);dust(frame.flow,focus);
     cords.visible=frame.open<1;
     u.rail.value.copy(rail.matrixWorld);u.torus.value.copy(cam.matrixWorldInverse);
-    u.pull.value=ramp(174.95,176.73,t);u.focus.value=focus;u.spin.value=phase;u.head.value=returnAngle(t);
+    const align=ramp(175.74,175.99,t);
+    u.pull.value=lerp(ramp(174.95,176.73,t),1,align);u.focus.value=lerp(focus,1,align);u.spin.value=phase;u.head.value=returnAngle(t);
     u.travel.value=travel;u.shine.value=.075*focus;u.hit.value=r.kick;
-    sheet(frame);const type=titles(frame,r);
+    const type=titles(frame,r);sheet(frame,type.cast);
     // During the dissolve keep IN on top of both sides of the splice.
     // Once the tunnel fills the frame the same meshes draw in one pass.
     const dissolve=runout(t);

@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { runoff,type Projection } from './runoff';
 import { ramp } from '../sugar/design';
 import { lerp, W,H } from '../util';
 
@@ -15,7 +16,11 @@ export function railAt(t:number,focal:number,travel:number,focus:number,flare:nu
   const roll=-.117*sin(Math.PI*turn)-.134*side+.276*bank+.134*flare;
   const ox=lerp(960,208,turn)-side*(820+6000*side**5)+5950*bank;
   const oy=lerp(540-focal*Math.tan(.279*focus),689,turn)-149*clear;
-  const open=ramp(176.92,177.09,t),load=(1-clear)*(1-side);
+  // Flatten the last coil before the type catches the light. The fan
+  // widens and contracts on this very rail, with no second rainbow plate.
+  const open=ramp(175.91,176.064,t),load=(1-clear)*(1-side);
+  const wash=ramp(176.027,176.29,t)*(1-ramp(177.05,177.465,t));
+  const spread=1.354+1.53*ramp(175.977,176.29,t)*(1-ramp(176.99,177.49,t));
   const pulse=(t-178.58)*5.6;
   const angle=(1-ramp(177.09,177.93,t))*Math.PI/2,ca=cos(angle),sa=sin(angle);
   const start=max(-460,ox),radius=(1-.88*flare)*(1+.056*kick);
@@ -29,7 +34,7 @@ export function railAt(t:number,focal:number,travel:number,focus:number,flare:nu
     const d=x-ox,near=x-208;
     const phi=twist(x);
     const span=lerp(.242*near*(1-.52*clear),94+bank*(x-960)*.037,side);
-    const h=lerp(1.354*d,span,turn)*cos(phi)*radius;
+    const h=lerp(spread*d,span,turn)*cos(phi)*radius;
     const center=turn*(load*(near*.065+.000057*max(0,near-825)**2)
       +side*(1-flare)*(14+28*bank)*sin(.0031*near-travel*.064));
     return {x:ox+d*ca-center*sa,y:oy+d*sa+center*ca,h,bend:.24*sin(phi)};
@@ -48,7 +53,7 @@ export function railAt(t:number,focal:number,travel:number,focus:number,flare:nu
   // swings into profile. The tube and letter baselines keep their timing.
   const dt=max(0,t-177.2),u=Math.min(dt,1);
   const flow=travel+29*(u**3*(1-.5*u)+dt-u);
-  return {t,focal,travel,flow,turn,clear,side,bank,roll,ox,oy,start,open,flare,kick,
+  return {t,focal,travel,flow,turn,clear,side,bank,roll,ox,oy,start,open,flare,kick,wash,spread:spread*radius,
     ca,sa,section,edge,track,scale,slope,depth,twist};
 }
 
@@ -63,14 +68,19 @@ export function ribbon(root:T.Group){
   const geom=new T.PlaneGeometry(1,1,segments,rows);
   const p=geom.getAttribute('position') as T.BufferAttribute;
   p.setUsage(T.DynamicDrawUsage);
-  const uniforms={travel:{value:0},open:{value:0},hot:{value:0},kick:{value:0}};
+  const uniforms={travel:{value:0},open:{value:0},hot:{value:0},kick:{value:0},
+    exposure:{value:0},phase:{value:0},ink:{value:null as T.CanvasTexture|null},pad:{value:new T.Vector2()},
+    source:{value:new T.Vector2()},rect:{value:new T.Vector4()}};
   const mat=new T.ShaderMaterial({side:T.DoubleSide,transparent:true,forceSinglePass:true,depthTest:false,depthWrite:false,uniforms,
-    vertexShader:`varying vec2 v;
-      void main(){v=vec2(uv.x,1.-uv.y);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader:`varying vec2 v;uniform float travel,open,hot,kick;
+    vertexShader:`varying vec2 v,pixel;
+      void main(){v=vec2(uv.x,1.-uv.y);
+        pixel=vec2(960.,540.)+position.xy*vec2(960.*projectionMatrix[0][0],-540.*projectionMatrix[1][1])/(-position.z);
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`varying vec2 v,pixel;uniform float travel,open,hot,kick;
       const vec3 dye[6]=vec3[6](vec3(1.,.14,.26),vec3(1.,.41,.12),vec3(1.,.81,.07),
         vec3(.02,.88,.63),vec3(.13,.49,1.),vec3(.52,.25,.98));
       float rand(float id){return fract(sin(id*33.15+.31)*6573.4);}
+      ${runoff}
       void main(){
         float q=v.y*6.,f=fract(q),i=floor(q),s=v.x;
         vec3 col=dye[int(clamp(i,0.,5.))];
@@ -82,11 +92,24 @@ export function ribbon(root:T.Group){
         float rim=1.-smoothstep(0.,max(.012,fwidth(q)),min(f,1.-f));
         col+=vec3(.025+.09*kick+.112*pulse+(.11+.48*glow)*fine+.44*rim);
         col=mix(col,vec3(1.,.99,.945),hot*(1.-smoothstep(.32,3.62,abs(q-3.))));
-        gl_FragColor=vec4(col,open);
+        float alpha=open;
+        if(exposure>0.){
+          float distanceY=(pixel.y-rect.y)/rect.w;
+          float weight=exposure*smoothstep(-.49,.035,distanceY);
+          col=mix(col,projectLight(pixel,v.y),weight);
+          alpha*=1.-weight*smoothstep(.42,.5,abs(v.y-.5));
+        }
+        gl_FragColor=vec4(col,alpha);
       }`});
   const mesh=new T.Mesh(geom,mat);mesh.frustumCulled=false;mesh.renderOrder=2;root.add(mesh);
-  return (r:Rail)=>{
+  return (r:Rail,cast?:Projection)=>{
     mesh.visible=r.open>0;if(!mesh.visible)return;
+    uniforms.exposure.value=cast?.amount??0;
+    if(cast){
+      uniforms.phase.value=(r.t-175)*16;
+      uniforms.ink.value=cast.ink;uniforms.pad.value.set(20/cast.ink.image.width,20/cast.ink.image.height);
+      uniforms.rect.value.set(cast.x,cast.y,cast.w,cast.h);uniforms.source.value.set(r.ox,r.oy);
+    }
     uniforms.travel.value=r.flow;uniforms.open.value=r.open;
     uniforms.hot.value=.21*r.side+.78*r.flare;uniforms.kick.value=r.kick;
     for(let i=0;i<=segments;i++){

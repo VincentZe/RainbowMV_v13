@@ -211,7 +211,7 @@ function warehouse(d:Drawing,s:number){
   for(let j=0;j<3;j++)d.box(s*(203-23*j),-220,47,11,43,5,col,'',-s*.38);
 }
 
-function shutters(world:T.Scene,s:number){
+function shutters(world:T.Object3D,s:number){
   const leaf=new T.Group(),d=new Drawing();world.add(leaf);
   d.box(0,0,0,227,279,13,panel,ice);
   for(let i=-6;i<=6;i++){
@@ -229,7 +229,7 @@ function shutters(world:T.Scene,s:number){
   d.add(leaf);leaf.position.set(s*113,-421,32);return leaf;
 }
 
-function draftingGrid(world:T.Scene){
+function draftingGrid(world:T.Object3D){
   const d=new Drawing();
   for(let j=-17;j<=17;j++){
     const x=j*195;
@@ -268,7 +268,7 @@ function draftingGrid(world:T.Scene){
 
 // Trace the cloud sea in the same pens as the machinery. Two moving banks
 // sit in front of the flywheels, a third drifts behind the suspended deck.
-function vapour(world:T.Scene){
+function vapour(world:T.Object3D){
   const banks=[-1,1].flatMap(s=>[0,1,2].map(i=>{
     const d=new Drawing(),bank=new T.Group();world.add(bank);
     const p=new T.Shape();
@@ -312,7 +312,7 @@ function vapour(world:T.Scene){
   };
 }
 
-export function acropolis(world:T.Scene){
+export function acropolis(world:T.Object3D){
   const d=new Drawing(),grid=draftingGrid(world),drift=vapour(world);portico(world,8);
   const sides=[-1,1].map(s=>{
     const wing=new T.Group();world.add(wing);portico(wing,4);

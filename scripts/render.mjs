@@ -1,7 +1,7 @@
 ﻿// Offline renderer: drives the app in headless Edge (?render=1) and pipes frames into ffmpeg.
 //   node scripts/render.mjs stills --t 1.5,10,23 [--out out/stills]
 //   node scripts/render.mjs sheet  --from 0 --to 44.7 --n 24 [--cols 6] [--out out/sheet.jpg]
-//   node scripts/render.mjs master [--from 0] [--to 229.974] [--fps 30] [--out out/rainbow_factory_rush.mp4]
+//   node scripts/render.mjs master [--from 0] [--to 233.25] [--fps 30] [--out out/rainbow_factory_rush.mp4]
 import { encodeMaster } from './encode-avc.mjs';
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
@@ -80,8 +80,8 @@ try {
       '-ss', String(from), '-t', String(to - from), '-i', path.join(ROOT, 'audio/rainbow.mp3'),
       '-map', '0:v', '-map', '1:a',
       '-c:v', 'libx264', '-preset', 'fast', '-threads', opt('threads', '4'), '-crf', crf, '-pix_fmt', 'yuv420p',
-      // Both inputs already have a fixed length. Older FFmpeg builds can
-      // stop the audio early with -shortest while x264 is buffering frames.
+      // Keep the cursor hold after the music, even for partial renders.
+      '-af', `apad=whole_dur=${n/fps}`,
       '-c:a', 'aac', '-b:a', '256k', '-metadata', 'title=Rainbow Factory - Rush', '-movflags', '+faststart', out,
     ], { stdio: ['pipe', 'inherit', 'inherit'] });
     const t0 = Date.now();

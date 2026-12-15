@@ -6,7 +6,7 @@ import {
   Ctx, FONT_DISPLAY, FONT_MONO, font, fillBg, vGradient, rainbowStripes, cloud, gear, wing,
   splitText, label, typed, sparkle, hazard, glowLine, shake,
 } from './draw';
-import { SCENES3 } from './scenes3';
+import { SCENES3, U } from './scenes3';
 import { production } from './sugar/production';
 import { transfer } from './sugar/transfer';
 import { overture, throughBearing } from './overture';
@@ -33,7 +33,8 @@ export const T = {
   seg1: 44.70,     // bar 29 — end of segment 1
   seg2: 87.7475,   // chorus1 start — end of segment 2
   seg3: 161.5445,  // chorus2 start — end of segment 3
-  end: 229.974,    // song end — end of segment 4
+  songEnd: 229.974,
+  end: U.end,      // hold the composer through three silent cursor blinks
 };
 
 const INK = '#2a1a2e';

@@ -2,7 +2,7 @@ import * as T from 'three';
 import type { Ctx } from '../draw';
 import { node } from '../machining';
 import { paperCity } from '../paperCity';
-import { H, W } from '../util';
+import { H, W, hash2 } from '../util';
 import { cos, PI, ramp, sin, tau } from './design';
 
 const pastel=['#ff619e','#ff9d77','#ffe577','#79e3ac','#5bd5e5','#9392ff','#e99df6'];
@@ -40,24 +40,65 @@ export function sugar(parent:T.Group){
   return shell;
 }
 
-// Once the lens is axial, follow the same seven flutes to cut the first
-// sheet of paper. Its scalloped lip rolls with the spinning sugar insert.
+// The seven flutes peel into a feathered matte. Build it at quarter scale
+// so the paper and its type only need to be drawn once at full resolution.
 export const paperClear=64.38;
+function layer(scale:number){
+  const card=document.createElement('canvas');card.width=W*scale;card.height=H*scale;
+  return card.getContext('2d')!;
+}
+let page:Ctx|undefined,mask:Ctx|undefined;
 export function openPaper(c:Ctx,cam:T.PerspectiveCamera,shell:T.Group,t:number){
   if(t<=63.93)return;
-  const u=.908*ramp(63.93,64.35,t),lip=new Path2D();
-  const theta=shell.rotation.z-cam.rotation.z+twist(u);
+  const u=.908*ramp(63.93,64.35,t),spin=shell.rotation.z-cam.rotation.z;
   const scale=H*.5*cam.projectionMatrix.elements[5];
   const distance=cam.position.z-shell.getWorldPosition(new T.Vector3()).z;
-  for(let j=0;j<pastel.length;j++){
-    for(let i=0;i<36;i++){
-      const v=i/36,a=theta+(j+v)*tau/pastel.length;
-      const radius=scale*mouth*u*(1+.042*sin(v*tau))/(distance-depth(u,v));
-      lip.lineTo(W/2+radius*cos(a),H/2-radius*sin(a));
-    }
+  const size=scale*mouth*u/(distance-depth(u,.5));
+  if(size>1730){paperCity(c,t);return;}
+  const sheet=page??=layer(1),m=mask??=layer(.25);
+  const theta=spin+twist(u),fade=ramp(0,65,size)*(1-ramp(1110,1620,size));
+  function rim(a:number){
+    return 1+.128*sin(a*7)+.09*cos(3*a+spin*.6)+.039*sin(a*14-.6);
   }
-  lip.closePath();
-  c.save();c.clip(lip);paperCity(c,t);c.restore();
-  c.save();c.strokeStyle='#673055';c.lineWidth=11*u;c.stroke(lip);
-  c.strokeStyle='#fffbe7';c.lineWidth=7*u;c.stroke(lip);c.restore();
+  m.clearRect(0,0,W/4,H/4);m.save();m.translate(W/8,H/8);m.scale(.25,-.25);
+  m.fillStyle='#fff';m.globalCompositeOperation='lighter';
+  const steps=26;
+  for(let k=0;k<steps;k++){
+    const q=(k+.5)/steps-.5;
+    m.globalAlpha=2*cos(q*PI)**2/steps;m.beginPath();
+    for(let i=0;i<175;i++){
+      const a=i*tau/175,rr=size*(rim(a+q*.33)+q*.62);
+      m.lineTo(rr*cos(theta+a),rr*sin(theta+a));
+    }
+    m.closePath();m.fill();
+  }
+  m.restore();
+  paperCity(sheet,t);
+  sheet.save();sheet.globalCompositeOperation='destination-in';sheet.drawImage(m.canvas,0,0,W,H);sheet.restore();
+  c.drawImage(sheet.canvas,0,0);
+  // Sugar dust and curved slivers are released along the same rotating lip.
+  c.save();c.translate(W/2,H/2);c.scale(1,-1);c.lineCap='round';
+  for(let i=0;i<260;i++){
+    const k=hash2(i,26),f=hash2(i,17),z=hash2(i,4),a=tau*f;
+    const drift=(k-.5)*.64,ang=theta+a-drift*.71;
+    const rad=size*(rim(a)+drift)+z*36;
+    const x=cos(ang)*rad,y=sin(ang)*rad;
+    const radius=(.88+6.4*z**3)*(1+u*.63);
+    c.globalAlpha=fade*(.31+.69*z)*sin(PI*k)**.45;
+    const tint=i%4===0?pastel[Math.floor(f*7)]:'#fffcec';
+    c.fillStyle=c.strokeStyle=tint;
+    if(i%6===0){
+      c.lineWidth=radius*.46;c.beginPath();c.moveTo(x,y);
+      const end=ang+.048+.135*z;
+      c.quadraticCurveTo(x-.096*rad*sin(ang),y+.096*rad*cos(ang),.88*rad*cos(end),.88*rad*sin(end));c.stroke();
+    }else if(i%5===0){
+      c.beginPath();
+      for(let j=0;j<8;j++){
+        const h=ang+j*PI/4,d=radius*(j%2?.53:2.49);
+        c.lineTo(x+d*cos(h),y+d*sin(h));
+      }
+      c.closePath();c.fill();
+    }else{c.beginPath();c.arc(x,y,radius,0,tau);c.fill();}
+  }
+  c.restore();
 }

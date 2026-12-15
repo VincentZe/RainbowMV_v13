@@ -1,5 +1,7 @@
 import { loadData } from './data';
 import { initPost, renderFrame } from './frame';
+import { petArrival } from './workspace';
+import { modelPreview } from './modelPreview';
 import { SCENES, SEGMENTS, T } from './scenes';
 import { warmPressLine } from './pressLine';
 import { machinery } from './machineType';
@@ -54,14 +56,29 @@ async function boot() {
   }
   let paused = true;
   let t = Math.min(END, Math.max(0, Number(params.get('t')) || 0));
-  audio.currentTime = t;
-  audio.onended = () => { paused = true; t = END; playBtn.textContent = '▶ 播放'; };
-
-  const toggle = () => {
-    if (paused) { if (t >= END) t = 0; audio.currentTime = t; audio.play(); paused = false; playBtn.textContent = '❚❚ 暂停'; }
-    else { audio.pause(); paused = true; playBtn.textContent = '▶ 播放'; }
+  // The song owns the clock until EOF. The silent hold has its own
+  // monotonic clock, including when seeking or resuming inside the hold.
+  const menu = modelPreview(canvas);
+  let tailStart: number | undefined;
+  const seek = (nt: number) => {
+    t = Math.max(0, Math.min(END, nt));
+    tailStart = undefined;
+    if (t >= T.songEnd) {
+      audio.pause();
+      if (!paused) tailStart = performance.now() - t * 1000;
+    } else {
+      audio.currentTime = t;
+      if (!paused && audio.paused) void audio.play();
+    }
+    menu(false);
   };
-  const seek = (nt: number) => { t = Math.max(0, Math.min(END, nt)); audio.currentTime = t; };
+  seek(t);
+  const toggle = () => {
+    paused = !paused;
+    if (paused) audio.pause();
+    else seek(t >= END ? 0 : t);
+    playBtn.textContent = paused ? '▶ 播放' : '❚❚ 暂停';
+  };
   playBtn.onclick = toggle;
   bar.onclick = (e) => { const r = bar.getBoundingClientRect(); seek(((e.clientX - r.left) / r.width) * END); };
   addEventListener('keydown', (e) => {
@@ -80,9 +97,12 @@ async function boot() {
   // Warm the press, the assembled iris and the theatre visible through its bore.
   const towerPasses=[48.45,49.92,59.32,64.22].filter(at=>at>t);
   const warmups=[176.76,179.217,183.072];
-  const opticalPasses=[191.61,193.835,205.96];
-  if(t>=173&&t<186.44)opticalPasses.push(186.62);
-  const forgePasses=[97.28,98.93,100.12,100.4,102.53,104.43,105.32,108.31,109.84,111.45].filter(at=>at>t);
+  const opticalPasses=[191.61,193.835,205.46];
+  // Warm both sides of the scan and the entrance of the glyph field.
+  const computePasses=[205.79,206.66,207.83,208.95,210.62,213.77,216.51,218.07,220.64,225.91,227.71].filter(at=>at>t);
+  // Prime the wide-angle inlet and both layers of the entrance dissolve.
+  if(t>=173&&t<186.44)opticalPasses.push(187.25,186.62,186.52);
+  const forgePasses=[97.28,98.93,100.12,100.4,102.53,104.43,105.32,106.216,106.293,108.31,109.84,111.45].filter(at=>at>t);
   let priming=false;
   let scratch:CanvasRenderingContext2D|null=null;
   function primeMachinery(){
@@ -92,7 +112,8 @@ async function boot() {
     const beam=t>=173&&t<186.44&&warmups.length>0;
     const optics=t<186.44&&opticalPasses.length>0;
     const mill=t<112.3465&&forgePasses.length>0;
-    if(!tower&&!beam&&!optics&&!mill){scratch=null;return;}
+    const servers=t<227.71&&computePasses.length>0;
+    if(!tower&&!beam&&!optics&&!mill&&!servers){scratch=null;return;}
     if(!scratch){
       const buffer=document.createElement('canvas');
       buffer.width=canvas.width;buffer.height=canvas.height;
@@ -101,23 +122,31 @@ async function boot() {
     if(tower)production(scratch,towerPasses.shift()!);
     else if(beam)arena(scratch,warmups.shift()!);
     else if(mill)forge(scratch,forgePasses.shift()!);
-    else lithography(scratch,opticalPasses.shift()!);
+    else if(optics)lithography(scratch,opticalPasses.shift()!);
+    else renderFrame(scratch,computePasses.shift()!);
     priming=true;requestAnimationFrame(primeMachinery);
   }
 
   let displayed = -1;
   const loop = () => {
     if (!paused) {
-      t = audio.currentTime;
+      const now = performance.now();
+      // MP3 duration reported by the browser can vary after seeking.
+      if (tailStart === undefined && (audio.ended || audio.currentTime >= T.songEnd)) {
+        audio.pause();
+        tailStart = now - T.songEnd * 1000;
+      }
+      t = tailStart === undefined ? audio.currentTime : (now - tailStart) / 1000;
       if (t >= END) { audio.pause(); paused = true; playBtn.textContent = '▶ 播放'; t = END; }
     }
+    menu(paused && t >= petArrival);
     if (displayed !== t) {
       const id = renderFrame(ctx, t);
       timeEl.textContent = t.toFixed(2);
       fill.style.width = `${(t / END) * 100}%`;
       sceneEl.textContent = id;
       displayed = t;
-      if(paused&&!priming&&t<186.44){priming=true;requestAnimationFrame(primeMachinery);}
+      if(paused&&!priming&&t<227.71){priming=true;requestAnimationFrame(primeMachinery);}
     }
     requestAnimationFrame(loop);
   };
