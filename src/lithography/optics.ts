@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { node, machining, black, oxide, steel, nickel, porcelain, copper, aqua } from '../machining';
+import { chamber, carriage } from './chamber';
 import { plate } from '../reactor/works';
 import { sin,cos,tau,PI,ramp } from '../sugar/design';
 import { activation, arrivals, chargeAt, gateOpen, intensity, normals, path, radii, releaseAt, slit } from './path';
@@ -148,8 +149,8 @@ function barrel(scene:T.Scene,i:number){
 // ceramic covers and cable glands. The near side is open for the camera.
 function rack(world:T.Group){
   const k=machining(world);
-  k.block(0,1,-7.72,48,28,1,black);
-  k.block(0,11.5,0,43,1,16,oxide);
+  k.block(0,1,-12.72,48,28,1,black);
+  k.block(0,12.4,-2,43,1,23,oxide);
   for(const sx of [-1,1]){
     const enclosure=node(world,sx<0?-26.4:22.5,3,0);enclosure.rotation.y=-sx*PI/2;
     const panel=machining(enclosure);
@@ -165,56 +166,37 @@ function rack(world:T.Group){
     }
     panel.finish();
   }
+  const rear=node(world,0,0,-5),panel=machining(rear);
   for(let j=-7;j<=5;j++){
     const x=j*3.23;
-    k.block(x,1,-6.78,3.15,22,.76,oxide);
-    k.rod(x+1.45,1,-5.71,.117,21,nickel,'y');
+    panel.block(x,1,-6.78,3.15,22,.76,oxide);
+    panel.rod(x+1.45,1,-5.71,.117,21,nickel,'y');
     for(let y=-6;y<11;y+=4){
       const z=-6+sin(x+y)*.36-(y===-6?.67:0);
-      k.block(x,y,z,2.53,3.32,1.13,steel);
-      k.block(x,y,z+.55,2.35,3.21,.33,(y+j)%3?oxide:nickel);
-      for(const side of [-1,1])for(const b of [-1,1])k.bolt(x+side*.99,y+b*1.33,z+.74);
-      for(let m=0;m<8;m++)k.block(x,y+.99-m*.163,z+.733,1.56,.091,.082,black);
-      k.block(x-.37,y-.91,z+.75,1,.089,.038,j%3?aqua:copper,0,true);
+      panel.block(x,y,z,2.53,3.32,1.13,steel);
+      panel.block(x,y,z+.55,2.35,3.21,.33,(y+j)%3?oxide:nickel);
+      for(const side of [-1,1])for(const b of [-1,1])panel.bolt(x+side*.99,y+b*1.33,z+.74);
+      for(let m=0;m<8;m++)panel.block(x,y+.99-m*.163,z+.733,1.56,.091,.082,black);
+      panel.block(x-.37,y-.91,z+.75,1,.089,.038,j%3?aqua:copper,0,true);
     }
   }
   for(let j=0;j<3;j++){
     const y=8.77-j*5.39;
-    k.block(0,y,-4.95,37,.54,.73,black);
-    for(let m=0;m<3;m++)k.rod(0,y+.21*m,-4.49,.079,37,m===1?steel:nickel,'x');
-    for(let l=-4;l<=5;l++)k.block(l*3.76,y+.16,-4.52,.31,.96,.47,nickel);
+    panel.block(0,y,-4.95,37,.54,.73,black);
+    for(let m=0;m<3;m++)panel.rod(0,y+.21*m,-4.49,.079,37,m===1?steel:nickel,'x');
+    for(let l=-4;l<=5;l++)panel.block(l*3.76,y+.16,-4.52,.31,.96,.47,nickel);
   }
   for(let j=-2;j<=2;j++){
     const x=j*6.7+.45;
-    k.block(x,4.52,-3.97,.63,13.48,1.17,oxide);
-    k.block(x,4.52,-3.36,.102,13.48,.021,nickel);
+    panel.block(x,4.52,-3.97,.63,13.48,1.17,oxide);
+    panel.block(x,4.52,-3.36,.102,13.48,.021,nickel);
     for(let i=0;i<7;i++){
       const dx=x+1.13+i*.155,dy=8.48-.159*i;
-      k.cable([[dx,11,-3.94],[dx,dy,-3.9],[dx-.71,dy-.52,-3.78],[x-.97,dy-.78,-3.27],
+      panel.cable([[dx,11,-3.94],[dx,dy,-3.9],[dx-.71,dy-.52,-3.78],[x-.97,dy-.78,-3.27],
         [x-1.41-.153*i,dy-1.73,-3.1],[x-1.65-.155*i,-1,-3.09],[x-.85,-2.23-i*.131,-5.53]],.066,i===2?copper:i%3?black:steel);
     }
   }
-  for(let i=1;i<slit;i++){
-    const p=path[i],x=-p.x+normals[i].x*.77,y=p.y-normals[i].y*.77;
-    if(i===1){
-      k.block(x-.36,y,-3.42,1.53,2.82,2.23,oxide);
-      for(let j=0;j<6;j++){
-        const dx=x-.85+j*.173;
-        k.rod(dx,y+1.28,-2.71,.111,.55,nickel,'y');
-        k.cable([[dx,y+1.42,-2.71],[dx,y+1.91,-2.71],[dx-1,y+2.32,-3.74],
-          [dx-2,y+2.61,-3.93],[dx-2.4,y+3.47,-3.94]],.068,j===4?copper:j%2?steel:black);
-      }
-      continue;
-    }
-    k.block(x,y,-3.21,2.08,2.65,2.66,steel);
-    k.rod(x,y,-1.63,.83,2.01,oxide);
-    for(let j=0;j<6;j++){
-      const dy=y+(j-2.5)*.183;
-      k.rod(x,dy,-1.79,.113,.489,nickel);
-      k.cable([[x,dy,-1.68],[x+1.2,dy,-1.23],[x+(2.3+.22*j),dy+.84,-1.02],
-        [x+(2.71+.18*j),dy+2.67,-1.15],[x+3.1,dy+3.41,-3.89]],.07,j===4?copper:j%2?steel:black);
-    }
-  }
+  panel.finish();
   // Near-side pillars frame the stepped bank. Keep a clear inlet above
   // the first support for the camera to overtake the crest of the pulse.
   for(const x of [-11.72,2.65]){
@@ -265,6 +247,7 @@ function objective(world:T.Group){
     k.rod(0,s*1.46,1.93,.115,14.58,nickel,'x');
   }
   k.finish();
+  carriage(head);
   // A slotted mask shuttles against the direction of the wafer stage.
   const mask=node(head,0,0,1.49),m=machining(mask);
   for(const s of [-1,1]){
@@ -288,9 +271,11 @@ export function optics(world:T.Scene){
   // Reflect the mounting frame only. The optical path and printed plate
   // stay in world coordinates so the label still reads from the front.
   const frame=node(world);frame.scale.x=-1;rack(frame);
+  const cutaway=chamber(world);
   const mirrors=path.slice(1,slit).map((_,i)=>barrel(world,i+1)),mask=objective(frame);
   const marker=plate(world,'RF  /  013',2.06,.433,porcelain);marker.position.set(-3.38,-1.42,1.648);
-  return (t:number,offset:number)=>{
+  return (t:number,offset:number,inside:boolean)=>{
+    cutaway(inside);
     mirrors.forEach(move=>move(t));mask.position.x=-offset*.87;
   };
 }

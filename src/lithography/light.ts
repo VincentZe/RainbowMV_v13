@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { W,H,hash2 } from '../util';
 import { ramp, silk } from '../sugar/design';
+import { reflections } from './reflections';
 import { across, arrivals, chargeAt, front, inletPitch, intensity, last, normals, path, pitch, releaseAt, slit, spans } from './path';
 
 // The hardware pass supplies the actual distance to the first solid along
@@ -144,33 +145,64 @@ const filamentFragment=`${depth}
 
 export function lightPath(world:T.Scene,cam:T.PerspectiveCamera){
   const target=new T.WebGLRenderTarget(W,H,{depthTexture:new T.DepthTexture(W,H),colorSpace:T.SRGBColorSpace});
+  const shine=reflections(world);
+  target.texture.generateMipmaps=true;target.texture.minFilter=T.LinearMipmapLinearFilter;
   const scene=new T.Scene();
   const shared={hardwareDepth:{value:target.depthTexture},size:{value:new T.Vector2(W,H)},
     clip:{value:new T.Vector2(cam.near,cam.far)},clock:{value:0},hit:{value:0},
     dye:{value:silk.map(c=>new T.Color(c).convertLinearToSRGB())}};
-  const background={...shared,source:{value:target.texture},focus:{value:5},grade:{value:1}};
+  const background={...shared,source:{value:target.texture},focus:{value:5},grade:{value:1},aisle:{value:0}};
   const back=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:background,depthTest:false,depthWrite:false,
     vertexShader:`varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`,
     fragmentShader:`${depth}
-      varying vec2 v;uniform sampler2D source;uniform float focus,grade;
+      varying vec2 v;uniform sampler2D source;uniform float focus,grade,aisle;
       void main(){
         float z=eyeDepth(v);
-        float radius=min(10.,max(0.,abs(z-focus)/max(1.,z)-.115)*12.)*grade;
-        vec3 rgb=texture2D(source,v).rgb;
+        float radius=min(10.+16.*aisle,max(0.,abs(z-focus)/max(1.,z)-.115)*(12.+aisle*11.))*grade;
+        float lod=max(0.,log2(max(1.,radius*.57)));
+        vec3 rgb=textureLod(source,v,lod).rgb;
         if(radius>.36){
           vec2 tap=vec2(radius,0.);
           for(int i=0;i<12;i++){
             tap=mat2(-.7374,.6755,-.6755,-.7374)*tap;
-            rgb+=texture2D(source,v+tap/size*sqrt(float(i+1)/12.)).rgb;
+            rgb+=textureLod(source,v+tap/size*sqrt(float(i+1)/12.),lod).rgb;
           }
           rgb/=13.;
         }
         // Let the iris and nickel edges catch light in a dark machine bay.
-        rgb*=mix(vec3(1.),vec3(.26,.22,.39),grade);
+        rgb*=mix(vec3(1.),vec3(.28,.235,.38),grade);
+        rgb=mix(rgb,rgb*rgb*4.+rgb*.38,aisle);
+        rgb*=1.-aisle*.61*smoothstep(.19,.61,length(v-.5));
         gl_FragColor=vec4(rgb,1.);
-        #include <colorspace_fragment>
+        gl_FragColor=sRGBTransferOETF(gl_FragColor);
       }`}));
   back.frustumCulled=false;scene.add(back);
+  // Diffuse just the hot part of the image through several scales. This
+  // lets the glints bloom into the out-of-focus foreground in the aisle.
+  const plate=new T.WebGLRenderTarget(W,H,{depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
+  const composite=new T.Scene();
+  const diffuser=new T.Mesh(back.geometry,new T.ShaderMaterial({depthTest:false,depthWrite:false,
+    uniforms:{image:{value:plate.texture},aisle:background.aisle,grade:background.grade},
+    vertexShader:back.material.vertexShader,
+    fragmentShader:`varying vec2 v;uniform sampler2D image;uniform float aisle,grade;
+      vec3 glow(float lod){
+        vec2 r=exp2(lod)*vec2(.00031,.00055);
+        vec3 a=textureLod(image,v+r,lod).rgb+textureLod(image,v-r,lod).rgb;
+        a+=textureLod(image,v+vec2(r.x,-r.y),lod).rgb+textureLod(image,v+vec2(-r.x,r.y),lod).rgb;
+        a*=.25;return a*smoothstep(.23,.72,max(a.r,max(a.g,a.b)));
+      }
+      void main(){
+        vec3 col=textureLod(image,v,0.).rgb;
+        vec3 haze=glow(3.4)*.21+glow(5.3)*.51+glow(6.8)*.92;
+        vec3 violet=vec3(.89,.38,1.08)*dot(haze,vec3(.36,.42,.32));
+        // Preserve chroma on the six over-bright cores, even when
+        // two bounces overlap in projection.
+        float hot=smoothstep(.61,1.,max(col.r,max(col.g,col.b)));
+        col+=mix(haze,violet,.79)*(.14*grade+.59*aisle)*(1.-hot*.84);
+        col*=1.-.27*aisle*smoothstep(.27,.6,length(v-.5));
+        gl_FragColor=vec4(col,1.);
+      }`}));
+  diffuser.frustumCulled=false;composite.add(diffuser);
   const box=new T.BoxGeometry(),filaments=filamentGeometry();
   let distance=0;
   const beams=spans.map(({start,axis,side,length,cut})=>{
@@ -197,9 +229,11 @@ export function lightPath(world:T.Scene,cam:T.PerspectiveCamera){
     world.add(bulb);
     return {halo,bulb,u,i};
   });
-  return (gl:T.WebGLRenderer,t:number,kick:number,pulse:number,focus:number)=>{
+  return (gl:T.WebGLRenderer,t:number,kick:number,pulse:number,focus:number,inside:boolean)=>{
+    shine(t,inside);
     const alive=intensity(t),inlet=inletPitch(t);
     shared.clock.value=t-186;shared.hit.value=kick;
+    background.aisle.value=inside?1:0;
     background.focus.value=focus;background.grade.value=1-.85*ramp(193.5,195,t)-.15*ramp(201.5,204,t);
     beams.forEach(({mesh,u,spray},i)=>{
       u.reach.value=front(t,i);
@@ -223,10 +257,11 @@ export function lightPath(world:T.Scene,cam:T.PerspectiveCamera){
       u.charge.value=chargeAt(t,i);u.burst.value=impact*1.6;
       const level=alive*ramp(0,.09,progress)*(i===last?.62+.48*pulse:1);
       u.power.value=level*(.51+.21*touch+.1*kick+.51*impact+.51*u.charge.value);
-      bulb.position.copy(halo.position).addScaledVector(normals[i],.56*touch);bulb.position.z+=.69;
+      bulb.position.copy(halo.position).addScaledVector(normals[i],.56*touch);bulb.position.z+=inside?-.69:.69;
       bulb.intensity=u.power.value*(i===last?4:14);
     }
     const output=gl.getRenderTarget();
-    gl.setRenderTarget(target);gl.render(world,cam);gl.setRenderTarget(output);gl.render(scene,cam);
+    gl.setRenderTarget(target);gl.render(world,cam);gl.setRenderTarget(plate);gl.render(scene,cam);
+    gl.setRenderTarget(output);gl.render(composite,cam);
   };
 }

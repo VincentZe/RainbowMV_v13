@@ -50,6 +50,7 @@ export function filaments(t:number,r:Rhythm,pitch:number){
 }
 export type Rails=ReturnType<typeof filaments>;
 
+const crossArcs=[48.35,48.53,48.733];
 const ice='#4deaff';
 const pulse=(dt:number)=>ramp(-.027,0,dt)*(1-ramp(.038,.235,dt))*(.88+.12*cos(63*dt));
 
@@ -70,7 +71,12 @@ export function powerGrid(world:T.Scene){
     const active=events.reduce((a,b)=>pulse(t-b.at)>pulse(t-a.at)?b:a);
     const strength=pulse(t-active.at),wake=pulse(t-53.913);
     emitter.position.copy(strength>0?active.from:reach);emitter.position.z+=1.05;
-    emitter.intensity=charge*65+strength*84+(t>48.32&&t<49.31?26*r.drive:0);
+    emitter.intensity=charge*12+strength*49+(t>=49.16&&t<49.31?26*r.drive:0);
+    if(t>=48.32&&t<49.16){
+      const arcs=crossArcs.map(at=>pulse(t-at));
+      const level=Math.max(...arcs),x=-21.6+5.4*arcs.indexOf(level);
+      emitter.position.set(x+2.7,2.89,-5.21);emitter.intensity=level*89;
+    }
     impact.position.copy(active.target);impact.position.z+=1.31;impact.position.y+=.67;
     impact.intensity=78*strength;impact.color.set(silk[active.i]).lerp(new T.Color(ice),.16);
     const packet=rails.find(s=>t>s.at+.076&&s.packet<.6);
@@ -82,12 +88,17 @@ export function powerGrid(world:T.Scene){
       travelling.position.copy(packet.sample(packet.packet));travelling.position.z+=.95;
       travelling.color.set(packet.ink);travelling.intensity=41*ramp(.6,-1,packet.packet);
     }
+    if(t>55.44&&t<56.17){
+      const y=3.4+13*invLerp(55.44,55.96,t);
+      emitter.position.set(0,y,4.49);impact.position.set(0,-y,4.49);
+      impact.color.set(ice);impact.intensity=emitter.intensity=65*(1-ramp(55.94,56.13,t));
+    }
     return (c:Ctx,cam:T.PerspectiveCamera)=>{
       if(t<48.23||t>56.54)return;
       const {project,flash,bloom,bolt,sparks}=arcLight(c,cam,t);
       c.save();c.globalCompositeOperation='lighter';
       if(t<49.3){
-        for(const [j,at] of [48.35,48.53,48.733].entries()){
+        for(const [j,at] of crossArcs.entries()){
           const x=-21.6+5.4*j,dt=t-at,amount=pulse(dt);
           const left=new T.Vector3(x+.71,2.58,-5.95),right=new T.Vector3(x+4.69,3.15,-5.95);
           bolt(left,right,j,ice,amount,.57);flash(left,ice,amount,.86);flash(right,ice,amount,.86);
@@ -166,9 +177,14 @@ function shot(keys:Pose[]){
   return new T.CubicInterpolant(keys.map(k=>k[0]),keys.flatMap(k=>k.slice(1)),8);
 }
 
-// Skim the feed, turn over the strings, then ride the current up the flutes.
+// Start the dive behind the drum so the rails are already rushing past
+// as the last bearing clears. Bank over the feed and climb the flutes.
 const climbShot=shot([
-  [48.18, -26.92,5.6,8.55, -18.94,0,3.6, -.17,49],
+  [46.36, -37.6,12.15,13.6, -26.7,.12,3.6, -.05,51],
+  [47.35, -34.9,11.6,12.53, -25.7,.07,3.6, -.18,54],
+  [47.78, -31.56,9.77,11.16, -23.1,0,3.6, -.235,56],
+  [48.00, -29.38,7.66,9.91, -21.12,0,3.6, -.216,53],
+  [48.22, -27.22,5.05,8.28, -18.8,.09,3.43, -.158,50],
   [48.45, -25.33,2.74,6.49, -16.54,.13,3.08, -.09,54],
   [48.73, -22.94,1.26,4.43, -14.9,.91,2.03, .065,60],
   [48.97, -21.12,1.13,4.34, -16.26,.23,-.94, .17,59],
@@ -230,10 +246,10 @@ export function shutterSpan(t:number){
 }
 
 export function followArc(cam:T.PerspectiveCamera,t:number,rails:Rails){
-  const mix=ramp(48.18,48.43,t)*(1-ramp(56.79,57.16,t));
+  const mix=1-ramp(56.79,57.16,t);
   if(!mix){
     if(cam.fov!==49){cam.fov=49;cam.updateProjectionMatrix();}
-    return;
+    return 0;
   }
   const path=t<firstStrike?climbShot:t<breakaway?captureShot:releaseShot;
   const [x,y,z,tx,ty,tz,roll,fov]=path.evaluate(t);
@@ -250,4 +266,5 @@ export function followArc(cam:T.PerspectiveCamera,t:number,rails:Rails){
     const kick=sin(dt*41)*Math.exp(-dt*19)*(1-ramp(.13,.2,dt));
     cam.translateZ(.047*cam.position.distanceTo(aim)*kick);cam.translateY(.064*kick);
   }
+  return cam.position.distanceTo(aim);
 }

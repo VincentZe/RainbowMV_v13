@@ -1,7 +1,7 @@
 import * as T from 'three';
-import { PI, cos, sin, tau, silk, ramp } from '../sugar/design';
+import { PI, cos, sin, silk, ramp } from '../sugar/design';
 import { deck } from './approach';
-import { grateInner, grateMid as mid, grateOuter, grateSpan as span, mouthRadius } from './layout';
+import { entryPanel, exitPanel, panelAngle, grateInner, grateMid as mid, grateOuter, grateSpan as span, mouthRadius } from './layout';
 import { deckRim } from './rim';
 import { ceramic, coal, ice, iron, kit, plate, steel, warm, white } from './works';
 
@@ -23,7 +23,7 @@ function grating(world:T.Scene){
   for(const s of [-1,1])box(2.3*s,deck,mid,.12,.04,span+.11,white,true);
   const slides:T.Group[]=[];
   for(let i=0;i<24;i++){
-    const a=i*tau/24,b=a+PI/24;
+    const a=panelAngle(i),b=a+PI/24;
     radial(b,mid,deck-.43,.21,.84,span+.19,steel);
     radial(b,mid,deck-.94,.34,.19,span+.19,iron);
     radial(b,mid,deck-.007,.05,.04,span,i%2?ice:ceramic,true);
@@ -33,7 +33,7 @@ function grating(world:T.Scene){
       radial(a+k*.028,grateOuter,deck-.03,.24,.12,.48,k%2?coal:enamel,k%2===0);
     }
     if(!i)continue;
-    const sliding=i===4||i===12;
+    const sliding=i===entryPanel||i===exitPanel;
     let panel=fixed;
     if(sliding){
       const rail=new T.Group();world.add(rail);slides.push(rail);panel=kit(rail);
@@ -49,7 +49,7 @@ function grating(world:T.Scene){
   }
   fixed.finish();
   return (t:number)=>slides.forEach((panel,j)=>{
-    const a=j?PI:PI/3,at=j?134.12:130.019;
+    const a=panelAngle(j?exitPanel:entryPanel),at=j?134.12:130.019;
     const open=ramp(at-.72,at-.13,t)-ramp(at+.31,at+.88,t);
     panel.position.set((span+.3)*sin(a)*open,-.79*ramp(0,.2,open),(span+.3)*cos(a)*open);
   });

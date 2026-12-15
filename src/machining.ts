@@ -82,3 +82,26 @@ export function machining(parent:T.Object3D){
   }
   return {block,rod,bolt,ring,cable,finish};
 }
+
+// Profile-cut yokes, apertures and mounting feet. Batch the extrusions
+// together in local space but keep their bevels and the walls of the holes.
+export function castings(root:T.Object3D){
+  const parts:T.BufferGeometry[]=[];
+  function plate(points:number[][],z:number,thickness:number,color:string,holes:number[][]=[]){
+    const shape=new T.Shape(points.map(([x,y])=>new T.Vector2(x,y)));
+    for(const [x,y,r] of holes){
+      const cut=new T.Path();cut.absarc(x,y,r,0,Math.PI*2,true);shape.holes.push(cut);
+    }
+    const b=Math.min(.034,thickness*.21);
+    const g=new T.ExtrudeGeometry(shape,{depth:thickness-2*b,bevelSize:b,bevelThickness:b,bevelSegments:2,curveSegments:16});
+    g.translate(0,0,z-thickness/2+b);
+    const colors=new Float32Array(3*g.attributes.position.count),rgb=new T.Color(color);
+    for(let i=0;i<colors.length;i+=3)rgb.toArray(colors,i);
+    g.setAttribute('color',new T.BufferAttribute(colors,3));parts.push(g);
+  }
+  function finish(){
+    const material=metal.clone();material.onBeforeCompile=metal.onBeforeCompile;material.vertexColors=true;
+    root.add(new T.Mesh(mergeGeometries(parts),material));
+  }
+  return {plate,finish};
+}

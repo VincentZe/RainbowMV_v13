@@ -6,6 +6,13 @@ import { flightRenderer, offlineExposure } from '../starFlight';
 import { H, W } from '../util';
 import { cos, mod, PI, ramp, silk, sin, tau } from './design';
 import { filaments, followArc, powerGrid, shutterSpan, type Rails } from './discharge';
+import { serviceLevels, towerBays } from './towerBays';
+import { paperCity } from '../paperCity';
+import { paperClear } from './candy';
+import { diaphragm, irisCamera } from './diaphragm';
+import { towerLens } from './towerLens';
+import { buildTapes } from './tapes';
+import { buildClamps, conveyor, gallery, receivers, towerFrame } from './towerHardware';
 import type { Rhythm } from './percussion';
 
 const { dark, steel, alloy, ceramic, amber, cyan, black }=pressFinish;
@@ -25,7 +32,7 @@ function parts(world:T.Scene,moving=false) {
     if(moving)mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
     return mesh;
   }
-  const blocks=batch(cube,coating,3200), lamps=batch(cube,light,moving?2400:1700);
+  const blocks=batch(cube,coating,moving?1800:3200), lamps=batch(cube,light,moving?900:1700);
   const drums=batch(tube,coating,650), bands=batch(tube,light,220);
   function put(mesh:T.InstancedMesh,x:number,y:number,z:number,w:number,h:number,d:number,col:string,ry=0,rx=0,rz=0){
     part.position.set(x,y,z);part.scale.set(w,h,d);part.rotation.set(rx,ry,rz,'YXZ');part.updateMatrix();
@@ -40,21 +47,29 @@ function parts(world:T.Scene,moving=false) {
   function radial(a:number,r:number,y:number,w:number,h:number,d:number,col:string,lit=false){
     box(r*sin(a),y,r*cos(a),w,h,d,col,a,0,0,lit);
   }
-  const meshes=[blocks,lamps,drums,bands];
-  return {box,shaft,radial,begin(){for(const m of meshes)m.count=0;},end(){
+  const rods=batch(new T.CylinderGeometry(1,1,1,12),coating,120);
+  const axis=new T.Vector3(0,1,0),v=new T.Vector3();
+  function link(from:T.Vector3,to:T.Vector3,r:number,col:string){
+    v.subVectors(to,from);
+    part.position.lerpVectors(from,to,.5);part.scale.set(r,v.length(),r);
+    part.quaternion.setFromUnitVectors(axis,v.normalize());part.updateMatrix();
+    const i=rods.count++;rods.setMatrixAt(i,part.matrix);rods.setColorAt(i,color.set(col));
+  }
+  const meshes=[blocks,lamps,drums,bands,rods];
+  return {box,shaft,radial,link,begin(){for(const m of meshes)m.count=0;},end(){
     for(const m of meshes){
       if(m.count>m.instanceMatrix.count)throw new Error('Print tower batch overflow');
       m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;
     }
   }};
 }
-type Parts=ReturnType<typeof parts>;
+export type Parts=ReturnType<typeof parts>;
 
 // The classical entablature is now a service gantry. Carry the flutes,
 // metopes and eight-point star from the entrance down both sides of the nave.
 function foundry(world:T.Scene) {
   const fixed=parts(world),{box,shaft}=fixed;
-  const compass=new T.Group();
+  const compass=new T.Group(),pickup=receivers(world);
   for(const side of [-1,1]){
     const face=new T.BufferGeometry();
     face.setAttribute('position',new T.Float32BufferAttribute([0,0,0,side*.18,.21,0,0,.86,0],3));
@@ -67,7 +82,8 @@ function foundry(world:T.Scene) {
   box(0,-19,0,118,1,71,black);
   box(0,19,0,118,1,71,black);
   for(const end of [false,true]) {
-    const count=end?6:11;
+    const count=end?8:11;
+    gallery(world,end,count);
     const beam=(x:number,y:number,z:number,w:number,h:number,d:number,col:string,angle=0,lit=false)=>{
       if(end)box(-z+8,y,x,d,h,w,col,0,angle,0,lit);
       else box(x,y,z,w,h,d,col,0,0,angle,lit);
@@ -93,7 +109,9 @@ function foundry(world:T.Scene) {
         beam(x,side*5.28,z,2.26,.29,2.14,amber);
         beam(x,side*5.56,z,2.56,.3,2.45,enamel);
         beam(x,side*6.21,z,5.42,1.04,1.68,iron);
-        beam(x,side*6.78,z,5.42,.16,2.04,brass);
+        if(j%3===0&&side>0){
+          for(const s of [-1,1])beam(x+s*1.826,6.78,z,1.762,.16,2.04,brass);
+        }else beam(x,side*6.78,z,5.42,.16,2.04,brass);
         for(let i=-1;i<=1;i++){
           beam(x+i*1.8,side*6.21,z+.87,.69,.86,.12,steel);
           for(let n=-1;n<=1;n++)beam(x+i*1.8+n*.19,side*6.21,z+.947,.082,.66,.06,n?dark:alloy);
@@ -115,11 +133,13 @@ function foundry(world:T.Scene) {
           if(end)shaft(px-.63,7.66,pz,r,d,col,0,half);
           else shaft(px,7.66,pz+.63,r,d,col,half);
         }
+        pickup.mount(end?px-.94:px,end?pz:pz+.94,end);
         const star=compass.clone();star.rotation.y=end?-half:0;
         star.position.set(end?px-.94:px,7.66,end?pz:pz+.94);world.add(star);
       }
     }
   }
+  conveyor(world);
   // Roller bed beneath the colour sorter, with the same safety edges as the press.
   for(const side of [-1,1]){
     const z=3.6+side*3.62;
@@ -148,7 +168,9 @@ function foundry(world:T.Scene) {
     box(-42,0,z,2,40,4.83,dark);box(-40.9,0,z,.37,40,.58,steel);
     for(let n=-3;n<=3;n++)box(-40.7,5*n,z,.18,.09,4,alloy);
   }
+  serviceLevels(fixed);
   fixed.end();
+  return pickup.animate;
 }
 
 // Same two tooling names, bolt heads and hazard markings as the later print heads.
@@ -227,35 +249,10 @@ function tower({shaft,radial}:Parts,t:number,r:Rhythm,pitch:number,edge:number){
 // The tape and each travelling ink block sample the same path. Once they
 // reach the nip, carry them around the cylinder instead of popping them off.
 function travel(t:number,r:Rhythm){return (t-41)*2.52+1.49*r.turn;}
-function feedRails({box,shaft,radial}:Parts,t:number,r:Rhythm,pitch:number,rails:Rails){
+function feedRails({box,radial}:Parts,t:number,r:Rhythm,pitch:number,rails:Rails){
   const distance=travel(t,r);
-  for(const {i,ink:col,accent,hit,stop,gap,closed,sample:lane,at,packet,loose} of rails){
+  for(const {i,ink:col,sample:lane,loose} of rails){
     const j=i-2.5;
-    let from=lane(-40);
-    const segments=i===5?256:136,step=40/segments;
-    for(let k=1;k<=segments;k++){
-      const x=-40+k*step,to=lane(x),dy=to.y-from.y,dz=to.z-from.z;
-      const len=Math.hypot(step,dy,dz), yaw=-Math.atan2(dz,step), bank=Math.asin(dy/len);
-      const y=from.y+dy*.5,z=from.z+dz*.5;
-      const surge=t>at&&x<packet&&x>packet-2.4?ramp(2.4,.25,packet-x):0;
-      const width=.16+.12*loose+.132*surge;
-      box(x-step/2,y,z,len+.015,width,.34,loose>0?'#6527d6':dark,yaw,0,bank,loose>0);
-      box(x-step/2,y+.035,z+.035,len+.022,width-.044+.044*accent,.31,surge>.88?ceramic:col,yaw,0,bank,true);
-      if(loose>0||surge>0)box(x-step/2,y+.062,z+.2,len+.03,.036,.034,surge>0?ceramic:'#e9bcff',yaw,0,bank,true);
-      from=to;
-    }
-    for(const side of [-1,1]){
-      const x=stop+side*(.69+gap), {y,z}=lane(x,true);
-      box(x,y,z,1.36,.58,.57,iron);
-      box(x,y,z+.29,1.29,.433,.05,black);
-      for(let k=0;k<5;k++)box(x-.42+.21*k,y,z+.33,.105,.274,.066,k<=4*closed?col:k<5*hit?ceramic:steel,0,0,-.34,true);
-      box(x-.65*side,y,z,.1,.62,.65,col,0,0,0,true);
-      for(const d of [-1,1]){
-        box(x,y+.266*d,z+.285,1.34,.054,.11,alloy);
-        box(x-.5*side,y+.31*d,z,.22,.095,.62,closed>.9?col:amber,0,0,0,true);
-      }
-      shaft(x+.52*side,y,z,.16,.76,steel,half);shaft(x+.52*side,y,z+.4,.09,.045,cyan,half,0,true);
-    }
     for(let n=0;n<12;n++){
       const u=mod(n*4.3+distance+i*.49,51.6)-40;
       if(u>0){
@@ -265,9 +262,11 @@ function feedRails({box,shaft,radial}:Parts,t:number,r:Rhythm,pitch:number,rails
         const {y,z}=lane(u), next=lane(u+.1), yaw=-Math.atan2(next.z-z,.1);
         const bank=Math.atan2(next.y-y,Math.hypot(.1,next.z-z));
         const w=1-.71*loose;
-        box(u,y,z,.68*w,.31*w,.48*w,col,yaw,0,bank,true);
-        box(u,y+.16*w,z,.56*w,.026,.37*w,ceramic,yaw,0,bank);
-        box(u,y,z+.245*w,.44*w,.064,.025,ceramic,yaw,0,bank,true);
+        box(u,y,z,.65*w,.286*w,.463*w,steel,yaw,0,bank);
+        box(u,y,z,.48*w,.305*w,.48*w,col,yaw,0,bank,true);
+        for(const s of [-1,1])box(u+s*.314*w,y+s*.314*w*Math.sin(bank),z-s*.314*w*Math.sin(yaw),.055*w,.303*w,.467*w,alloy,yaw,0,bank);
+        box(u,y+.158*w,z,.28*w,.024,.28*w,ceramic,yaw,0,bank);
+        box(u,y,z+.245*w,.315*w,.064,.025,ceramic,yaw,0,bank,true);
       }
     }
   }
@@ -275,15 +274,16 @@ function feedRails({box,shaft,radial}:Parts,t:number,r:Rhythm,pitch:number,rails
 
 function buildTower(){
   const gl=flightRenderer(),world=new T.Scene(),cam=new T.PerspectiveCamera(49,W/H,.09,104);
-  const shutterCam=cam.clone();
+  const shutterCam=cam.clone(),lens=towerLens(gl,world);
   const fog=new T.FogExp2('#112335',.033);
   world.background=new T.Color('#0b1521');world.fog=fog;
   const sky=new T.HemisphereLight('#fffbe6','#606391',1.44);world.add(sky);
   const key=new T.DirectionalLight('#ffded1',2.08);key.position.set(-7,14,9);
   const rim=new T.DirectionalLight('#66ddff',1.46);rim.position.set(6,3,-7);
   world.add(key,rim);
-  foundry(world);
-  const moving=parts(world,true),heads=pressHeads(world),charge=powerGrid(world);
+  const wind=foundry(world),frame=towerFrame(world),gauge=towerBays(world);
+  const clamps=buildClamps(world),tapes=buildTapes(world);
+  const moving=parts(world,true),heads=pressHeads(world),charge=powerGrid(world),iris=diaphragm(world);
   return (c:Ctx,t:number,r:Rhythm)=>{
     const track=ramp(46.94,51.234,t),load=ramp(49.78,53.913,t),swing=ramp(52.92,56.48,t);
     const press=ramp(56.21,57.569,t),seal=ramp(58.529,59.299,t);
@@ -297,13 +297,17 @@ function buildTower(){
     const pitch=(1.06-.51*press)*(1-(.42-.37*busy)*r.drive)*(1-.76*seal);
     const edge=pitch*2.95+.37;
     const rails=filaments(t,r,pitch);
-    followArc(cam,t,rails);
+    const focus=irisCamera(cam,t,r,followArc(cam,t,rails)||Math.hypot(h,dist));
     const drawArcs=charge(t,rails,r);
     const dim=ramp(49.3,49.98,t)*(1-ramp(54.89,55.61,t));
     sky.intensity=1.44-1.13*dim;key.intensity=2.08-1.67*dim;
     rim.intensity=1.33+r.hat*.58+r.backbeat*.75-.8*dim;
-    fog.density=.033-.018*ramp(55.35,55.61,t)*(1-ramp(56.35,57.12,t));
-    moving.begin();tower(moving,t,r,pitch,edge);heads(moving,edge,r.drive);feedRails(moving,t,r,pitch,rails);moving.end();
+    fog.density=.033-.018*ramp(55.35,55.61,t)*(1-ramp(56.35,57.12,t))+.008*ramp(58.8,59.7,t);
+    iris.update(t,r);gauge(t,r);wind(t,rails);tapes(rails,t,travel(t,r),fog.density);
+    moving.begin();
+    clamps(moving,t,rails);frame(moving,t,edge);
+    tower(moving,t,r,pitch,edge);heads(moving,edge,r.drive);
+    feedRails(moving,t,r,pitch,rails);moving.end();
     // Accumulate camera travel only. Keep the cable, jaws and arc endpoints
     // at song time, and composite the bright cores once at the shutter centre.
     const span=offlineExposure?shutterSpan(t):0;
@@ -312,18 +316,19 @@ function buildTower(){
       let weight=0;
       for(let k=4;k>=1;k--)for(const side of [-1,1]){
         followArc(shutterCam,t+side*span*k/4,rails);
-        gl.render(world,shutterCam);
+        lens(shutterCam,t,focus);
         weight+=5-k;c.globalAlpha=(5-k)/weight;c.drawImage(gl.domElement,0,0);
       }
       c.globalAlpha=5/(weight+5);
     }
-    gl.render(world,cam);c.drawImage(gl.domElement,0,0);
+    lens(cam,t,focus);c.drawImage(gl.domElement,0,0);
     if(span>.0003)c.restore();
-    drawArcs(c,cam);
+    drawArcs(c,cam);iris.finish(c,cam,t);
   };
 }
 
 let render:ReturnType<typeof buildTower>|undefined;
 export function printTower(c:Ctx,t:number,r:Rhythm){
+  if(t>=paperClear)return paperCity(c,t);
   (render??=buildTower())(c,t,r);
 }

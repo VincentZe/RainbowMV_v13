@@ -84,7 +84,7 @@ function portico(c:Ctx,x:number,y:number,s:number,col:string,n=4) {
   flare(c,0,-216-r*.16,16,gold,2);c.restore();
 }
 
-function skyline(c:Ctx,t:number) {
+function skyline(c:Ctx) {
   // Two terraces of the acropolis. The beacon and the lower stoa break symmetry.
   path(c,'M-508 -98 L-299 -152 H318 L493 -188 V-134 Q383 -146 325 -60 H-293 Q-344 -116 -504 -50Z','#bba8d3');
   path(c,'M-493 -99 L-299 -152 H318 L484 -187',null,ink,19);
@@ -95,9 +95,14 @@ function skyline(c:Ctx,t:number) {
   grove(c,341,-160,231);grove(c,535,-148,194);grove(c,568,-155,110);
   portico(c,431,-154,.59,clay);
   path(c,'M431 -315 V-398',null,ink,5);
+  billow(c,441,-120,.99);
+}
+
+// Keep the small, waving pennant separate from the full-width paper skyline.
+function pennant(c:Ctx,t:number) {
   const wave=8*Math.sin(t*4);
   path(c,`M431 -398 C458 -417 479 ${-371+wave} 522 ${-394+wave} Q482 -353 431 -368Z`,'#ff6488');
-  dot(c,431,-399,6,gold,3);billow(c,441,-120,.99);
+  dot(c,431,-399,6,gold,3);
 }
 
 function sanctuary(c:Ctx) {
@@ -243,19 +248,20 @@ function charms(c:Ctx,t:number,age:number) {
 }
 
 type Plate = {
-  y:number; z:number; w:number; h:number;
+  x?:number; y:number; z:number; w:number; h:number; fixed?:boolean;
   paint:(c:Ctx,t:number,age:number)=>void;
 };
 export const crown:Plate={y:-411,z:0,w:700,h:188,paint:pediment};
 export const arcade:Plate={y:-193,z:0,w:728,h:320,paint:(c,t)=>peristyle(c,t)};
 export const wrapFrieze=(c:Ctx,t:number)=>peristyle(c,t,false);
 export const plates:Plate[]=[
-  {y:-222,z:-314,w:1300,h:505,paint:skyline},
-  {y:-185,z:-92,w:540,h:250,paint:sanctuary},
+  {y:-222,z:-314,w:1300,h:505,paint:skyline,fixed:true},
+  {x:476,y:-384,z:-314,w:120,h:80,paint:pennant},
+  {y:-185,z:-92,w:540,h:250,paint:sanctuary,fixed:true},
   arcade,
   crown,
   {y:95,z:3,w:818,h:310,paint:charms},
-  {y:8,z:6,w:1030,h:256,paint:spring},
+  {y:8,z:6,w:1030,h:256,paint:spring,fixed:true},
   {y:165,z:7,w:700,h:480,paint:cascade},
 ];
 

@@ -218,12 +218,10 @@ function corona(c:Ctx,t:number,roll:number,flow:number,r:ReturnType<typeof rhyth
   for(const [q,col] of [[0,'#ff133500'],[.36,'#ff4b3636'],[.5,'#fff8cf75'],[.67,'#6950ff38'],[1,'#4467ff00']] as const)
     band.addColorStop(q,col);
   c.globalAlpha=heat*(.24+.71*pinch);c.fillStyle=band;c.fillRect(-1200,-height,2400,height*2);
-  if(t>=186.099){
-    c.restore();
-    if(t<186.44)inletStreaks(c,t,r.kick,858-(t-186.44)*4420,H/2,-roll,13);
-    return;
-  }
-  for(let j=0;j<72;j++){
+  // Collapse the outgoing glint into the line on the first kick. The new
+  // front approaches from the right while the vocal is still on screen.
+  const close=ramp(186.048,186.15,t);
+  if(t<186.099)for(let j=0;j<72;j++){
     const h=hash2(j,7),k=hash2(j,11),sign=j%2?1:-1;
     const x=((flow*(.022+.041*h)+hash2(j,17))%1)*2830-1450;
     const y=sign*((81-52*pinch)+k*k*149)*(1+.14*r.snare)+(3+9*r.kick)*Math.sin(flow*1.57+31*k);
@@ -235,8 +233,10 @@ function corona(c:Ctx,t:number,roll:number,flow:number,r:ReturnType<typeof rhyth
   const spot=ramp(185.83,186.48,t)*2120-1050;
   const glow=c.createRadialGradient(spot,0,0,spot,0,327);
   glow.addColorStop(0,'#fff8e9');glow.addColorStop(.21,'#ff776b81');glow.addColorStop(1,'#6333ff00');
-  c.globalAlpha=pinch*ramp(185.73,186.09,t);c.fillStyle=glow;c.fillRect(spot-330,-330,660,660);
-  diamond(c,spot,0,112+48*r.kick,0,'#ffe2b4',5.3);c.restore();
+  c.globalAlpha=pinch*ramp(185.73,186.09,t)*(1-close);c.fillStyle=glow;c.fillRect(spot-330,-330,660,660);
+  if(close<1)diamond(c,spot,0,(112+48*r.kick)*(1-close),0,'#ffe2b4',5.3);
+  c.restore();
+  if(t>=186.099&&t<186.44)inletStreaks(c,t,r.kick,858-(t-186.44)*4420,H/2,-roll,13);
 }
 
 export const runout=(t:number)=>ramp(174.63,175.53,t);

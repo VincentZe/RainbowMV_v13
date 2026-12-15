@@ -55,10 +55,15 @@ function makeGrade(canvas:HTMLCanvasElement) {
   };
 }
 
-// Both kicks strike the same point of a taut string. The QRS silhouette is
+// The drums strike the same point of a taut string. The QRS silhouette is
 // the deformation at maximum excursion. It relaxes and rings about zero,
 // while a softer transverse wave leaves the impact in both directions.
-const pulses=[[160,235],[160.4,273]];
+const pulses=[
+  [160.002,235],[160.403,273],
+  // Snare pickup, three ratchets of the counter, then a diminishing answer.
+  [160.769,115],[160.978,182],[161.172,215],[161.367,257],
+  [161.539,151],[161.748,137],[161.944,99],
+];
 const trace=[[-.224,0],[-.183,-.029],[-.154,-.139],[-.125,-.037],[-.086,0],
   [-.049,0],[-.027,.174],[0,-1],[.023,.439],[.048,-.014],[.064,0],
   [.098,-.043],[.141,-.226],[.162,-.20],[.204,-.047],[.244,0]];
@@ -84,28 +89,31 @@ export function cardiogram(q:number,t:number){
   return delta;
 }
 
-// The star comes to rest over the counter, then rides both impulses.
+// The star comes to rest over the counter, then rides the drum fill.
 function redThread(c:Ctx,t:number) {
   const r=rhythm(t),{kick,voice,snare,drive}=r;
   const follow=t>160.43?guide(t,r):null;
   const a=t-release,draw=smooth(a/.49),reel=ramp(168.43,168.71,t);
-  const chorus=smooth((t-161.36)/.47),monitor=ramp(159.31,159.78,t)*(1-ramp(160.72,161.18,t));
+  const chorus=smooth((t-161.36)/.47),monitor=ramp(159.31,159.78,t)*(1-ramp(161.984,162.21,t));
   const arc=a<1.12?redArc(t,kick):null;
   const pull=smooth((a-.32)/.8);
   const centre=540+210*(1-ramp(160.63,161.17,t))+chorus*455;
-  const head=lerp((.16*a+.027*drive)%1,.5,ramp(159.22,159.82,t)*(1-ramp(160.69,161.06,t)));
+  const head=lerp((.16*a+.027*drive)%1,.5,ramp(159.22,159.82,t)*(1-ramp(162.014,162.45,t)));
   const shock=Math.abs(cardiogram(.5,t))/273;
   const point=(u:number):[number,number]=>{
     const q=.5+(u-.5)*draw,d=q-head;
     const pulse=Math.exp(-d*d*80)*Math.sin(41*d)*(38+64*voice+48*kick)*(1-.56*chorus);
     const oscillation=(10+11*snare+135*(1-smooth(a/2.28)))*Math.sin(q*13-4.4*a-.29*drive);
     const x=960+(q-.5)*(W+50);
-    const y=centre+(pulse+oscillation)*(1-monitor)+cardiogram(q,t);
+    const y=centre+(pulse+oscillation)*(1-monitor);
     if(arc){
       const [px,py]=arc(q);
       return [lerp(px,x,pull),lerp(py,y,pull)];
     }
-    return follow?follow(q,[x,y]):[x,y];
+    const [px,py]=follow?follow(q,[x,y]):[x,y];
+    // Bend the projected line so the rising cylinder carries the pulse
+    // without stretching or attenuating it as the free end locks on.
+    return [px,py+cardiogram(.5+(px-960)/(W+50),t)];
   };
   c.save();c.globalAlpha=1-reel;c.lineCap='round';
   const n=monitor>0?500:190;

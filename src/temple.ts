@@ -66,24 +66,29 @@ export function temple(density=1) {
     const sheet=document.createElement('canvas');
     const res=p===crown?density*1.5:density;
     sheet.width=p.w*res;sheet.height=p.h*res;
-    const g=sheet.getContext('2d')!,map=new T.CanvasTexture(sheet);
+    const g=sheet.getContext('2d',{willReadFrequently:!p.fixed})!,map=new T.CanvasTexture(sheet);
     map.colorSpace=T.SRGBColorSpace;map.generateMipmaps=false;map.minFilter=T.LinearFilter;
     const mat=new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,side:T.DoubleSide});
     mat.forceSinglePass=true;
     const mesh=new T.Mesh(new T.PlaneGeometry(p.w,p.h),mat);mesh.renderOrder=i+1;group.add(mesh);
-    return {p,g,mesh,map,res};
-  });
-  function update(t:number,age:number,depth=1,lift=0) {
-    stone.visible=depth>.025;stone.scale.z=depth;
-    for(const {p,g,mesh,map,res} of layers) {
-      mesh.position.set(0,-p.y+(p===crown?lift:0),p.z*depth);
+    function paint(t:number,age:number,depth:number) {
       g.setTransform(res,0,0,res,0,0);g.clearRect(0,0,p.w,p.h);
-      g.save();g.translate(p.w/2,p.h/2-p.y);g.lineJoin=g.lineCap='round';
+      g.save();g.translate(p.w/2-(p.x??0),p.h/2-p.y);g.lineJoin=g.lineCap='round';
       if(p===arcade){
         wrapFrieze(g,t);
         if(depth<.23){g.globalAlpha=1-smooth((depth-.025)/.205);p.paint(g,t,age);}
       }else p.paint(g,t,age);
       g.restore();map.needsUpdate=true;
+    }
+    // The camera and depth still change each frame. Upload static paint only once.
+    if(p.fixed)paint(0,0,1);
+    return {p,mesh,paint};
+  });
+  function update(t:number,age:number,depth=1,lift=0) {
+    stone.visible=depth>.025;stone.scale.z=depth;
+    for(const {p,mesh,paint} of layers) {
+      mesh.position.set(p.x??0,-p.y+(p===crown?lift:0),p.z*depth);
+      if(!p.fixed)paint(t,age,depth);
     }
   }
   return {group,update,spire:layers[plates.indexOf(crown)].mesh};

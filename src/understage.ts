@@ -78,11 +78,10 @@ function track(cam:T.PerspectiveCamera,t:number,kick:number){
 function lettering(world:T.Scene,sides:ReturnType<typeof acropolis>['sides']){
   const tracks:((t:number)=>void)[]=[];
   function word(parent:T.Object3D,text:string,at:number,until:number,x:number,y:number,z:number,
-    w:number,h:number,color:string,back=false,mirror=false){
+    w:number,h:number,color:string,back=false){
     const sheet=document.createElement('canvas');sheet.width=Math.ceil(w*2.5);sheet.height=Math.ceil(h*2.5);
     const c=sheet.getContext('2d')!,cx=sheet.width/2,cy=sheet.height/2;
     const accent=color===orange?ivory:color===ivory?orange:ice;
-    if(mirror){c.translate(2*cx,0);c.scale(-1,1);}
     if(back){
       c.fillStyle=ink;c.fillRect(0,0,2*cx,2*cy);
       c.fillStyle=accent;
@@ -92,7 +91,14 @@ function lettering(world:T.Scene,sides:ReturnType<typeof acropolis>['sides']){
       }
     }
     const width=cx*1.89,height=cy*(back?1.62:1.78);
-    type(c,text,cx,cy,width,height,ink,13);type(c,text,cx,cy,width,height,color);
+    if(text==='?'){
+      // Keep the hook and the square stop separate across the shutter slats.
+      const mark=new Path2D('M8 53V45Q8 7 50 7Q92 7 92 43Q92 63 74 76L65 83Q61 86 61 93V99H37V90Q37 74 50 64L60 56Q66 51 66 43Q66 30 50 30Q34 30 34 46V53Z M36 114H62V140H36Z');
+      c.scale(cx/50,cy/74);c.lineJoin='round';c.lineWidth=5;c.strokeStyle=ink;c.stroke(mark);
+      c.fillStyle=color;c.fill(mark);
+    }else{
+      type(c,text,cx,cy,width,height,ink,13);type(c,text,cx,cy,width,height,color);
+    }
     const map=new T.CanvasTexture(sheet);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
     const mat=new T.MeshBasicMaterial({map,alphaTest:.4});
     const board=new T.Group();board.position.set(x,y,z);parent.add(board);
@@ -148,7 +154,7 @@ function lettering(world:T.Scene,sides:ReturnType<typeof acropolis>['sides']){
   word(world,'THE',85.04,85.74,87,-219,50,121,66,ivory);
   for(const {s,leaf} of sides){
     word(leaf,s<0?'1':'3',71,82.79,0,0,20,100,156,ice);
-    word(leaf,'?',82.83,85.16,0,0,20,109,164,orange,false,s>0);
+    word(leaf,'?',82.83,85.16,0,0,20,109,164,orange);
     word(leaf,s<0?'TA':'SK',85.235,85.77,0,0,20,179,145,ivory);
     word(leaf,s<0?'TO':'WHICH',s<0?85.81:86.02,86.87,0,0,20,s<0?133:192,96,s<0?mint:ivory);
   }

@@ -3,7 +3,7 @@ import { chord } from '../data';
 import { invLerp, lerp } from '../util';
 import { cos, dot, path, PI, pose, ramp, ray, ring, silk, sin, sound, tau, type Sound } from './design';
 import { hammer, rhythm, type Rhythm } from './percussion';
-import { cyan, label, metal, orange, rect, turbine, white } from './plant';
+import { cyan, label, metal, orange, rect, white } from './plant';
 import { hall, hallProgress } from './space';
 import { printTower } from './printTower';
 
@@ -190,34 +190,9 @@ function refinery(c:Ctx,t:number,r:Rhythm) {
   }
 }
 
-// The last pair of dies is also the matte: on contact the material inside
-// the gap changes from the compressed stack to the candy rotor.
-function dies(c:Ctx,s:Sound,r:Rhythm) {
-  const t=s.t, open=ramp(59.299,60.065,t), fall=ramp(56.39,57.569,t);
-  const gap=(1-fall)*677+fall*(1-r.drive*.72)*(238-238*ramp(59.1,59.299,t))+580*open;
-  for(const side of [-1,1]) {
-    pose(c,960,540+side*gap);c.scale(1,side);
-    rect(c,-1000,0,2000,620,coal);
-    for(let j=-4;j<=4;j++) {
-      const x=231*j;
-      rect(c,x-93,144,186,470,dim);
-      for(const dx of [-96,-60,60,96])ray(c,x+dx,137,x+dx,590,steel,3);
-      for(let k=0;k<12;k++)rect(c,x-39,180+k*33,78,14,k<r.drive*12?orange:coal);
-      rect(c,x-106,83,212,66,metal);ring(c,x-79,115,10,white,3);ring(c,x+79,115,10,white,3);
-      for(let k=-3;k<=3;k++)ray(c,x+15*k-7,97,x+15*k+7,132,orange,7);
-    }
-    silk.forEach((col,j)=>rect(c,320*(j-3)+3,7,314,20,col));
-    ray(c,-960,1,960,1,white,5);ray(c,-960,76,960,76,steel,3);
-    for(let j=-48;j<=48;j++)ray(c,j*20,35,j*20,j%5?48:68,white,j%5?2:4);
-    c.restore();
-  }
-}
-
 export function production(c:Ctx,t:number) {
   const s=sound(t),r=rhythm(t);
   if(t<40.53){hall(c,s,hallProgress(t),0);return;}
   if(t<47.771)return mill(c,s,r);
-  if(t<59.299)refinery(c,t,r);
-  else turbine(c,s);
-  if(t>56.39 && t<60.065)dies(c,s,r);
+  refinery(c,t,r);
 }

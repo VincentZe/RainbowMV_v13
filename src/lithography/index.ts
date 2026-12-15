@@ -6,7 +6,7 @@ import { flightRenderer } from '../starFlight';
 import { ramp } from '../sugar/design';
 import { arena } from '../arena';
 import { inletStreaks } from '../arena/beam';
-import { front, gateOpen, inletPitch, path } from './path';
+import { activation, front, gateOpen, inletPitch, path } from './path';
 import { coda } from '../coda';
 import { stage,exitX } from './stage';
 import { optics } from './optics';
@@ -51,7 +51,20 @@ const marks=[
   [205.91,exitX,3,.001, exitX,-6,0, .059,45.24],
   [206.136,exitX,3,.001, exitX,-6,0, .059,45.24],
 ];
-function place(cam:T.PerspectiveCamera,t:number,kick:number){
+// On the first reflected note, cut below the input arm and look down
+// the service aisle. The dolly passes the inspection ports on its way
+// to the output column. Both views use exactly the same optical path.
+const sideView=new URLSearchParams(location.search).get('optics')==='side';
+const aisle=[
+  [activation[2],18.54,1.6,-8.27, 4.08,1.6,-1.39, -.183,45.5],
+  [189.976,18.14,1.87,-8.04, 4.04,2.12,-1.22, -.193,46],
+  [190.744,17.61,2.19,-7.78, 3.94,2.78,-1.02, -.173,46.6],
+  [191.511,16.96,2.47,-7.55, 3.88,3.14,-.84, -.134,46.9],
+  [192.283,16.32,2.62,-7.33, 3.57,3.15,-.61, -.125,46.4],
+  [192.874,15.68,2.66,-7.1, 3.17,3.12,-.37, -.149,45.8],
+  [193.259,15.11,2.54,-6.94, 2.37,2.76,.66, -.178,44.2],
+];
+function place(cam:T.PerspectiveCamera,t:number,kick:number,marks:number[][]){
   const i=Math.max(1,marks.findIndex(key=>key[0]>=t));
   const from=marks[i-1],to=marks[i],duration=to[0]-from[0],u=(t-from[0])/duration;
   const prev=marks[i-2]??from,next=marks[i+1]??to;
@@ -67,7 +80,8 @@ function place(cam:T.PerspectiveCamera,t:number,kick:number){
   const accent=kick*(1-ramp(201.51,205.15,t));
   const target=new T.Vector3(at(4),at(5),at(6));
   cam.position.set(at(1),at(2),at(3));cam.lookAt(target);cam.rotateZ(at(7));
-  cam.fov=at(8)-accent*.96;cam.updateProjectionMatrix();return cam.position.distanceTo(target);
+  cam.fov=at(8)-accent*(marks===aisle?.34:.96);cam.updateProjectionMatrix();
+  return cam.position.distanceTo(target)-(marks===aisle?3.3*(1-ramp(189.43,191.97,t)):0);
 }
 
 function build(){
@@ -84,7 +98,8 @@ function build(){
     const arrive=ramp(186.44,186.585,t),leave=ramp(205.84,206.136,t);
     if(arrive<1)arena(c,t);
     const {kick}=rhythm(t),{x,power}=move(t);
-    relay(t,x);const focus=place(cam,t,kick);flash(gl,t,kick,power,focus);
+    const inside=!sideView&&t>=aisle[0][0]&&t<aisle[aisle.length-1][0];
+    relay(t,x,inside);const focus=place(cam,t,kick,inside?aisle:marks);flash(gl,t,kick,power,focus,inside);
     c.save();c.globalAlpha=arrive;c.drawImage(gl.domElement,0,0);c.restore();
     if(t<gateOpen){
       head.lerpVectors(path[0],path[1],front(t,0));

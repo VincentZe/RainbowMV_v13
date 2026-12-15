@@ -3,9 +3,9 @@ import type { Ctx } from '../draw';
 import type { Rail } from './ribbon';
 import { W,H } from '../util';
 
-// Snare, kick, kick, then the double accent. Times from audio.json. A short
-// hold at each transient survives both 30 fps sampling and arbitrary seeks.
-const accents=[179.217,183.072,185.187,186.099];
+// Hold the last plate across the end of THROUGH and cut to colour on entry.
+export const finalFlash=186.337;
+const accents=[179.217,183.072,185.187,finalFlash];
 
 // Colour-separate the complete frame, including the spray over the type.
 // Keep the dark field dark. The displaced red plate follows the beam.
@@ -35,10 +35,10 @@ export function impactFrames(){
       }`});
   scene.add(new T.Mesh(new T.PlaneGeometry(2,2),material));
   return (c:Ctx,gl:T.WebGLRenderer,r:Rail)=>{
-    const index=accents.findIndex(at=>r.t>=at-.008&&r.t<at+.054);
+    const index=accents.findIndex(at=>r.t>=at-.008&&r.t<(at===finalFlash?186.44:at+.054));
     if(index<0)return;
     const angle=Math.atan(r.slope(W/2,-1,0))-r.roll;
-    const shift=33-(r.t-accents[index])*415;
+    const shift=Math.max(0,33-(r.t-accents[index])*415);
     uniforms.offset.value.set(Math.cos(angle)*shift/W,-Math.sin(angle)*shift/H);
     uniforms.reverse.value=index%2;
     image.image=c.canvas;image.needsUpdate=true;

@@ -3,7 +3,7 @@ import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { reactor } from '../../src/reactor/index';
 import { deck } from '../../src/reactor/approach';
-import { mouthRadius, grateInner, grateMid, grateOuter, tankAxis, tankHeight, tankRadius } from '../../src/reactor/layout';
+import { entryPanel, exitPanel, panelAngle, mouthRadius, grateInner, grateMid, grateOuter, tankAxis, tankHeight, tankRadius } from '../../src/reactor/layout';
 import { flightRenderer } from '../../src/starFlight';
 import { A } from '../../src/data';
 import { pigment } from '../../src/colourLoss';
@@ -32,14 +32,14 @@ function layout() {
   ring('Deck', grateOuter, 35, deck, steel);
   ring('Numbered lip', mouthRadius, grateInner, deck, ivory);
   ring('Roof truss datum', 31.5, 33, 28.6, steel);
-  const step = Math.PI / 12;
+  const step = panelAngle(1);
   const sector = new T.RingGeometry(grateInner, grateOuter, 8, 1, -step * .49, step * .98);
   steel.side = ivory.side = amber.side = T.DoubleSide;
   for (let i = 0; i < 24; ++i) {
     const a = i * step;
-    if (i === 4 || i === 12) {
+    if (i === entryPanel || i === exitPanel) {
       const hole = new T.Object3D();
-      hole.name = i === 4 ? 'Down 13' : 'Up 37';
+      hole.name = `${i === entryPanel ? 'Down' : 'Up'} ${3 * i + 1}`;
       hole.position.set(grateMid * Math.sin(a), deck, grateMid * Math.cos(a));
       scene.add(hole);
     } else {
@@ -69,7 +69,7 @@ export async function capture() {
   const ctx = document.createElement('canvas').getContext('2d');
   const axis = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), Math.PI / 2);
   // Intercept only in the private headless page. Sample the actual final camera,
-  // including axial stabilization, roll and transient-driven lens changes.
+  // including the under-deck orbit, roll and transient-driven lens changes.
   let camera;
   gl.render = (_, cam) => { camera = cam; };
   try {

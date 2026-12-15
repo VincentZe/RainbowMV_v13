@@ -4,6 +4,7 @@ import {ramp} from '../sugar/design';
 import {lerp,clamp} from '../util';
 import {type Rail,type Lip,vertex} from './ribbon';
 import {vocal} from './vocal';
+import {finalFlash} from './impact';
 
 // Rasterise only the flat ink once. Leave room for the outline; the mesh
 // extends beyond this texture so peeled sections can clear the last letter.
@@ -95,7 +96,8 @@ export function pressure(group:T.Group){
     const engaged=ramp(177.68,177.93,t);
     const hit=(i:number,d=.12)=>ramp(notes[i]-.007,notes[i]+d,t);
     function word(i:number,label:string,lip:Lip,x0:number,x1:number,h:number,off:number,lift=0){
-      const age=t-notes[i],exit=ramp(off-.135,off+.035,t),enter=hit(i,.105);
+      const age=t-notes[i],enter=hit(i,.105);
+      const exit=off===finalFlash?ramp(off+.023,off+.079,t):ramp(off-.135,off+.035,t);
       if(!enter||exit===1)return;
       const {mesh,p,u}=slots[count]??=banner(group,count);
       count++;mesh.visible=true;
@@ -144,7 +146,7 @@ export function pressure(group:T.Group){
     // incoming words still use their original vocal onsets.
     const liftRow=(i:number)=>ramp(notes[i]-.038,notes[i]+.084,t);
     const name=liftRow(2),the=hit(1),reply=notes[second?9:10],big=liftRow(7);
-    const end=second?186.196:180.79;
+    const end=second?finalFlash:180.79;
     const top=second?210:205;
     word(0,'IN',-1,lerp(713,412,the),lerp(1138,554,the),lerp(255,92,the),notes[4],name*(top+26));
     word(1,'THE',-1,594,849,92,notes[4],name*(top+26));
