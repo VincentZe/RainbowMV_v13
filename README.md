@@ -1,8 +1,10 @@
 # Rainbow Factory · V13
 
-![Rainbow Factory 封面，彩虹沿轨道冲向旋涡](docs/previews/cover.jpg)
+![Rainbow Factory · 一颗星星掠过彩色旋涡](docs/previews/cover.jpg)
 
 **3 分 53 秒 · 1920 × 1080 · 30 fps**　[镜头时间线](docs/ARCHITECTURE.md) · [制作依赖](docs/DEPENDENCIES.md) · [渲染流程](docs/RENDER_MAP.md) · [版本记录](CHANGELOG.md)
+
+原曲　[Glaze — Rainbow Factory（SoundCloud）](https://soundcloud.com/glaze/rainbow-factory)
 
 一颗星星穿过 FACTORY 的齿轮，拨响六根弦。第六条色带在印刷线上脱轨，013 号样张缺色退印。镜头跟着色带进入反应堆，最后沿着一束彩虹抵达晶圆和机房。
 
@@ -38,4 +40,6 @@ npm run dev
 - 下载仓库后可双击 [镜头表](docs/SHOTS.html)，查看 10 个镜头的缩略图并按帧号检索。工程和分段预览入口需要本机制作文件。
 - [项目目录](docs/PROJECT_INDEX.md)和[渲染地图](docs/RENDER_MAP.md)说明工程、底图、缓存及交付文件的位置。
 
-仓库包含网页运行所需的生成音乐、歌词、模型与时间线数据。完整成片、可编辑三维工程、第三方工具和缓存单独保存。使用范围见[权利说明](LICENSE)。
+仓库包含网页运行所需的音频、歌词、模型与时间线数据。完整成片、可编辑三维工程、第三方工具和缓存单独保存。使用范围见[权利说明](LICENSE)。
+
+![Rainbow Factory · 制作完成，项目统计与制作记录](docs/previews/result.jpg)
