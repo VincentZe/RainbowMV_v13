@@ -10,6 +10,7 @@
     html, body { margin: 0; height: 100%; background: #000; color: #ccc; font: 13px Consolas, monospace; overflow: hidden; }
     #stage { position: absolute; inset: 0 0 56px 0; display: flex; align-items: center; justify-content: center; }
     canvas { max-width: 100%; max-height: 100%; aspect-ratio: 16 / 9; background: #000; }
+    body:not(.render) canvas { cursor: pointer; touch-action: manipulation; }
     #ui { position: absolute; left: 0; right: 0; bottom: 0; height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 16px; background: #111; }
     #bar { flex: 1; height: 8px; background: #333; position: relative; cursor: pointer; border-radius: 4px; }
     #fill { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg,#ff4f7b,#ff9a3d,#ffd84a,#5fe08a,#3fb8ff,#8a6bff); border-radius: 4px; }
@@ -18,11 +19,26 @@
     #time { width: 6ch; text-align: right; }
     #scene { width: 16ch; white-space: nowrap; }
     #credits { color: #bbb; font-size: 12px; white-space: nowrap; }
+    #volume { position: relative; }
+    #volume-button { display: flex; align-items: center; gap: 5px; height: 34px; padding: 0 8px; border-radius: 5px; }
+    #volume-button[aria-expanded="true"], #volume-button:hover { background: #363636; border-color: #777; }
+    #volume-value { min-width: 4ch; text-align: right; font: 13px Consolas, monospace; }
+    .silent #waves, #muted-mark { display: none; }
+    .silent #muted-mark { display: inline; }
+    #volume-panel { position: absolute; bottom: calc(100% + 14px); right: 0; padding: 10px 12px;
+      background: #1b1b1bf5; border: 1px solid #484848; border-radius: 10px; box-shadow: 0 4px 18px #0008; }
+    #volume-panel:not([hidden]) { display: flex; align-items: center; gap: 12px; }
+    #volume-slider { width: min(140px, 39vw); height: 30px; margin: 0; accent-color: #9bdad0; cursor: pointer; }
+    #mute { padding: 6px 9px; border-radius: 5px; }
+    #volume-hint { position: absolute; top: 20px; padding: 8px 14px; background: #141414df; color: white;
+      font-size: 15px; border-radius: 6px; pointer-events: none; }
     #play:disabled { cursor: wait; color: #aaa; }
     #loading { position: absolute; text-align: center; padding: 1em; line-height: 1.8; }
     @media (max-width: 540px) {
       #ui { padding: 0 10px; gap: 8px; }
       #scene { display: none; }
+      #volume-button { padding: 0 5px; gap: 2px; }
+      #play { padding: 6px 8px; }
       #bar { height: 14px; }
       .cut { width: 1px; top: -2px; height: 18px; }
     }
@@ -34,14 +50,29 @@
 </head>
 <body>
   <div id="stage">
-    <canvas id="c" width="1920" height="1080"></canvas>
+    <canvas id="c" width="1920" height="1080" aria-label="点击画面播放或暂停"></canvas>
     <div id="loading" role="status">Rainbow Factory<br>正在加载模型与音频，首次加载约 42 MB</div>
+    <div id="volume-hint" role="status" hidden></div>
   </div>
   <div id="ui">
-    <button id="play" disabled>▶ 播放</button>
+    <button id="play" aria-keyshortcuts="Space" title="播放或暂停（空格）" disabled>▶ 播放</button>
     <span id="time">0.00</span>
     <div id="bar"><div id="fill"></div></div>
     <span id="scene">-</span>
+    <div id="volume">
+      <button id="volume-button" aria-controls="volume-panel" aria-expanded="false" aria-keyshortcuts="ArrowUp ArrowDown" title="音量设置（↑ / ↓）">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 9h4l5-4v14l-5-4H3Z"/>
+          <path id="waves" d="M16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/>
+          <path id="muted-mark" d="m16 9 6 6m0-6-6 6"/>
+        </svg>
+        <span id="volume-value">100%</span>
+      </button>
+      <div id="volume-panel" hidden>
+        <input id="volume-slider" type="range" min="0" max="100" value="100" aria-label="音量">
+        <button id="mute">静音</button>
+      </div>
+    </div>
     <a id="credits" href="https://github.com/VincentZe/RainbowMV_v13/blob/main/LICENSING.md" target="_blank" rel="noopener">署名</a>
   </div>
   <audio id="audio" src="/assets/audio/rainbow.mp3" preload="auto"></audio>

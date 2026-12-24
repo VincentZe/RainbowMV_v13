@@ -14,6 +14,7 @@ import { arena } from './arena';
 import { lithography } from './lithography';
 import { forge } from './forge';
 import { production } from './sugar/production';
+import { setupVolume } from './volume';
 
 const canvas = document.getElementById('c') as HTMLCanvasElement;
 const ctx = canvas.getContext('2d', { alpha: false })!;
@@ -50,6 +51,7 @@ async function boot() {
   }
 
   const audio = document.getElementById('audio') as HTMLAudioElement;
+  const handleVolumeKey = setupVolume(audio);
   const playBtn = document.getElementById('play')!;
   const timeEl = document.getElementById('time')!;
   const fill = document.getElementById('fill')!;
@@ -87,10 +89,13 @@ async function boot() {
     playBtn.textContent = paused ? '▶ 播放' : '❚❚ 暂停';
   };
   playBtn.onclick = toggle;
+  canvas.onclick = toggle;
   playBtn.removeAttribute('disabled');
   bar.onclick = (e) => { const r = bar.getBoundingClientRect(); seek(((e.clientX - r.left) / r.width) * END); };
   addEventListener('keydown', (e) => {
-    if (e.code === 'Space') { e.preventDefault(); toggle(); }
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+    if (handleVolumeKey(e)) return;
+    if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) toggle(); }
     else if (e.code === 'ArrowRight') seek(t + (e.shiftKey ? 5 : 1));
     else if (e.code === 'ArrowLeft') seek(t - (e.shiftKey ? 5 : 1));
     else if (e.key === ',') seek(t - 1 / 60);
