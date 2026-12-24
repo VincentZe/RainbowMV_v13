@@ -19,11 +19,13 @@ export let M: MotionData;
 export let score: {fps:number; levels:number[][]; accents:[number,number][]};
 
 export async function loadData() {
+  // The offline samplers read from the repository root. Browsers use the player's URL.
+  const root = typeof document === 'undefined' ? '/assets/data/' : './assets/data/';
   const [a, l, m, music] = await Promise.all([
-    fetch('/assets/data/audio.json').then((r) => r.json()),
-    fetch('/assets/data/lyrics.json').then((r) => r.json()),
-    fetch('/assets/data/motion.json').then((r) => r.json()),
-    fetch('/assets/data/score.json').then((r) => r.json()),
+    fetch(root + 'audio.json').then((r) => r.json()),
+    fetch(root + 'lyrics.json').then((r) => r.json()),
+    fetch(root + 'motion.json').then((r) => r.json()),
+    fetch(root + 'score.json').then((r) => r.json()),
   ]);
   A = a; LINES = l.lines; M = m; score = music;
 }

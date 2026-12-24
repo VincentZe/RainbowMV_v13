@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
+  // Keep the production player portable across domain roots and Pages project paths.
+  base: './',
   // Scanning past builds and archived HTML can delay preview startup.
   optimizeDeps: { entries: ['index.html', 'scripts/**/*.html'] },
   server: { watch: { ignored: ['**/out/**', '**/archive/**', '**/match_render/Match-W19-*/**'] } },

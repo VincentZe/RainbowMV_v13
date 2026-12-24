@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 const root = resolve(import.meta.dirname, '..');
 const dist = resolve(root, 'dist');
 const index = await readFile(resolve(dist, 'index.html'), 'utf8');
+assert.doesNotMatch(index, /(?:src|href)=["']\//, 'Root-relative URLs break project site deployments');
 const files = await readdir(resolve(dist, 'assets'));
 for (const source of ['assets/audio/rainbow.mp3', 'assets/models/rf-s03-studio.glb', 'src/reactor/rim-density.bin']) {
   const [stem, ext] = source.split('/').pop().split('.');

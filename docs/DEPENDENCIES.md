@@ -13,6 +13,12 @@
 | 独立 Match 渲染 | Match Wave 19 与匹配的 Blender 主程序 | [隔离环境说明](../match_render/MATCH_ISOLATED.md) |
 | 分层封面 | Blender、Python、psd-tools 1.28.0、NumPy、OpenCV | 先生成分层通道，再执行 [PSD 合成脚本](../scripts/cover/psd.py) |
 
+## 实时渲染版静态托管
+
+`npm ci` 后运行 `npm run check`，将生成的 `dist/` 目录内容作为站点根目录。浏览器从页面所在的目录加载资源，可部署到 GitHub Pages 的仓库子路径。访问者点击播放后，由浏览器使用 WebGL 2 与 Canvas 实时绘制。
+
+GitHub Pages 需要单独启用。使用 GitHub Actions 发布时，只上传 `dist/`。推送源码不会自动发布网站。站点若公开，浏览器获取的音频、歌词、模型和脚本也可以被下载，发布前请确认这些内容的公开使用权限。
+
 ## 本机路径
 
 仅网页预览和导出无需配置三维软件。制作机可将根目录的 [.env.example](../.env.example) 复制为 `.env.local`，逐行填写绝对路径，无需引号。进程环境变量优先。请勿提交本机配置。
