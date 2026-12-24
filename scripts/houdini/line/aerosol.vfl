@@ -1,0 +1,49 @@
+// Edge atomization: a short dense cloud at takeoff, freely travelling
+// fragments past it, then a much finer field of tunnel streaks.
+int mode=int(f@mode);
+vector seed=v@dice;
+vector rng=v@jitter;
+float s=v@local.x;
+float w=v@local.y*2.-1.;
+float fog=chf("../CTRL/dust");
+float pressure=chf("../CTRL/power");
+float force=smooth(5281.,5287.,f)*(1.-smooth(5314.,5324.,f))*pressure;
+vector origin=0.;
+vector c=white;
+float width=0.;
+if((mode<2 && force<.05) || seed.z>fog){
+    removepoint(0,@ptnum);
+}else{
+    if(mode==2){
+        float q=frac(rng.z+flow*(.026+.014*seed.z));
+        float r=3.8+6.2*rng.y;
+        float angle=tau*seed.x;
+        float len=.19+3.82*pow(seed.y,3.);
+        float z=-35.+49.*q-len*(1.-s);
+        float size=(.002+.017*pow(rng.x,4.))*s;
+        origin=set(r*cos(angle),r*sin(angle),z)+set(-sin(angle),cos(angle),0.)*w*size;
+        c=lerp(dye(rng.y),white,.47)*(.6+.84*s)*smooth(.01,.25,q);
+    }else{
+        vector site=v@site;
+        float age=point(1,"age3",frame);
+        vector p=pose(site,3,f,age,0.,hit,depth);
+        vector normal=normalize(pose(site+v@outward*3.,3,f,age,0.,hit,depth)-p);
+        vector edge=normalize(cross(set(0,0,1),normal));
+        float b=frac(seed.x+flow*(mode==0?.34+.21*rng.y:.147+.074*rng.y));
+        float age0=max(.0,b-(1.-s)*(mode==0?.109:.024+.14*pow(rng.z,3.)));
+        float g=age0*sqrt(force);
+        float noise0=sin(.84*flow+site.x*.029);
+        float turn=sin(tau*seed.y);
+        float reach=(mode==0?.43:2.31)*(.42+.58*rng.x);
+        vector dir=(normal*(.38+1.24*rng.z)+edge*(turn+.56*noise0))*(mode==0?.58:.19)+set(0.,0.,.92+1.95*rng.y);
+        float slope=.46+.49*noise0;
+        origin=p+normal*.022+set(0.,0.,.059);
+        origin+=dir*reach*g*(.52+.73*slope);
+        origin.y-=.038*reach*g*g;
+        float size=(.003+.017*pow(rng.x,2.))*pow(max(0.,sin(3.141593*s)),.58)*(1.-.74*b);
+        origin+=normalize(cross(dir,set(0,0,1)))*size*w;
+        c=lerp(dye(site.x/1512.),white,.28+.57*s)*(1.24+.68*noise0+hit*.32)*(.61+.66*s);
+    }
+    @P=origin;
+    @Cd=c;
+}

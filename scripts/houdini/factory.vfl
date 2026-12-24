@@ -1,0 +1,93 @@
+// Barycentric attachments keep the emitters on the moving type mesh.
+float eye=point(1,"focal",row);
+float roll=point(1,"roll",row);
+float amount=point(1,"amount",row);
+float beat=point(1,"kick",row);
+float spread=point(1,"spread",row);
+float ox=point(1,"ox",row);
+float oy=point(1,"oy",row);
+float force=chf("../CTRL/force");
+float fray=chf("../CTRL/fray");
+float flight=chf("../CTRL/flight");
+float gx=(v@site.x+.24)*100./1.50;
+float gy=(v@site.y+.18)*8./1.36;
+int idx=row*909+int(gx)+101*int(gy);
+vector p0=point(2,"P",idx);
+vector p1=point(2,"P",idx+1);
+vector p2=point(2,"P",idx+101);
+vector p3=point(2,"P",idx+102);
+vector pos=lerp(lerp(p0,p1,frac(gx)),lerp(p2,p3,frac(gx)),frac(gy));
+vector centre=set(960.,540.,0.);
+vector root=centre+set(pos.x,-pos.y,0.)*(-eye/pos.z);
+vector dv=root-set(ox,oy,0.);
+vector rad=normalize(dv);
+vector tangent=set(-rad.y,rad.x,0.);
+vector N=set(v@outward.x,v@outward.y,0.);
+float head=dot(N,rad);
+float counter=v@outward.z;
+float phase=t-176.027;
+float speed=.82+.46*b.x;
+float clock=phase*speed;
+float q=frac(a.x+clock*(k==3?4.5:3.3));
+float packet=.25+.75*pow(.5+.5*sin(21.*clock+6.283*a.y),2.);
+float corona=smooth(.0,.17,phase)*(1.-smooth(1.09,1.42,phase));
+float clear=sat((177.47-t)/.23);
+float gust=1.+.36*beat+.18*sin(36.*phase+v@site.z*.83);
+float side=(dot(N,tangent)<0.?-1.:1.);
+float exposed=sat(.36-.64*head);
+float drag=smooth(-.17,.8,head);
+float dist=0.;
+float slip=0.;
+float z=0.;
+float hue=.5+.5*dv.x/max(50.,dv.y)/spread;
+vector tint=spectral(hue);
+vector white=set(1.,.98,.86);
+if(k==0){
+    // A narrow edge of the surface tears off, tapering downwind.
+    float L=(3.+33.*pow(b.y,3.))*(.46+packet)*gust*fray;
+    dist=s*L*(.65+.6*drag);
+    slip=side*L*.21*sin(s*3.1)*abs(dot(N,tangent));
+    z=.035*s;
+    W=(.46+2.*b.z)*(1.-.89*s);
+    A=(.24+.79*exposed+.53*drag)*(.34+packet)*(1.-s*s);
+    col=lerp(tint,white,.7-.55*s);
+}else if(k==1){
+    // Fine rivulets peel back; outer tips align with the radial rays.
+    float L=(49.+154.*pow(b.y,2.3))*flight*(.4+.95*packet)*gust;
+    dist=s*L;
+    slip=side*fray*(4.+9.*b.z)*sin(4.6*s)*exp(-2.7*s);
+    z=.27*s;
+    W=(.57+1.1*b.z)*(1.-.78*s);
+    A=(.22+.7*packet)*(.15+.85*drag)*(1.-s*s);
+    col=lerp(tint,white,.12+.47*pulse((s-q)/.081));
+}else if(k==2){
+    // Skip across the face and rejoin the current, catching bright glints.
+    float age=q+.071*(s-1.);
+    dist=-7.+age*(32.+115.*b.y)*flight;
+    slip=side*(6.+10.*b.z)*fray*sin(age*3.52);
+    z=.61*q;
+    W=.68+1.55*pow(b.z,4.)*s;
+    A=(.18+.82*exposed)*smooth(.01,.17,q)*(1.-smooth(.53,.99,q))*(.15+1.45*s*s);
+    col=lerp(tint,white,.68*s);
+}else{
+    // Aerodynamic lift carries the chipped coating towards the camera.
+    float age=q+(s-1.)*(.009+.063*pow(a.y,2.));
+    float speedup=1.+.42*smooth(.53,1.25,phase);
+    dist=(.053*age+age*age)*(85.+451.*b.y)*speedup*flight;
+    slip=sin(age*3.14)*(b.z-.5)*38.*fray;
+    z=1.49*q;
+    W=.55+2.86*pow(a.z,4.)*(.56+.61*s);
+    A=smooth(0.,.09,q)*(1.-smooth(.54,.99,q))*(.21+1.27*s)*(.38+.72*packet);
+    col=lerp(tint,white,.25+.47*s*a.x);
+}
+float ruffle=1.-.63*counter;
+vector v=root+force*(rad*dist+tangent*slip)*ruffle;
+v+=N*(.65+.92*sin(38.*phase+.36*id));
+v-=centre;
+float x=cos(roll)*v.x+sin(roll)*v.y;
+float y=sin(roll)*v.x-cos(roll)*v.y;
+float depth=4.8-z;
+@P=set(x*depth/eye,y*depth/eye,-depth);
+@Cd=col;
+f@width=max(.00001,W*weight*depth/eye);
+f@Alpha=max(0.,gain*A*amount*ruffle*force*(.72+.31*corona));

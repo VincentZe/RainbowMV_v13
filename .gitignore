@@ -11,3 +11,37 @@ pnpm-debug.log*
 .DS_Store
 Thumbs.db
 
+# Local delivery snapshots, history and Windows shortcuts
+/delivery/
+/archive/
+*.lnk
+.env
+.env.*
+!.env.example
+*.local
+/docs/PROJECT_INVENTORY.csv
+/docs/PROJECT_INVENTORY.json
+/docs/CLEANUP_CANDIDATES.md
+/docs/history/
+
+# Blender, Houdini and Python runtime caches
+__pycache__/
+*.py[cod]
+*.nbc
+*.nbi
+*.blend[0-9]*
+
+# Keep the Match launcher and scripts visible to Git
+/match_render/Match-W19-*/
+/match_render/5eVMat.zip
+/match_render/*.blend
+/match_render/frames/
+/match_render/comparisons/
+/match_render/lookdev_stills/
+/match_render/lookdev_frames/
+/match_render/lookdev_tests/
+/match_render/match_diag/
+/match_render/diag_*.png
+/match_render/*_timings.json
+/match_render/reactor_capture.json
+

@@ -1,0 +1,45 @@
+// RF  •  30 frames / s.  Y up, camera looking along -Z.
+// Perspective placement in the same gate as the edit.
+function vector spectrum(int i){
+    vector colors[]=array(set(.99,.014,.051),set(1.,.16,.013),set(1.,.66,.012),
+             set(.004,.82,.43),set(.015,.245,1.),set(.47,.047,1.));
+    return colors[clamp(i,0,5)];
+}
+function vector ink(float t){
+    float u=clamp(t*6.-.5,0.,4.9999);
+    return lerp(spectrum(int(u)),spectrum(int(u)+1),smooth(.18,.82,frac(u)));
+}
+function vector spaceP(vector pixel;float z,lens,angle){
+    float x=pixel.x-960.;
+    float y=540.-pixel.y;
+    return set((x*cos(angle)-y*sin(angle))*z/lens,(x*sin(angle)+y*cos(angle))*z/lens,-z);
+}
+function vector projectInk(vector uvw;int word,index){
+    float x=clamp((uvw.x+.24)*100./1.5,0.,99.9999);
+    float y=clamp((uvw.y+.18)*8./1.36,0.,7.9999);
+    int id=909*(index*4+word)+int(x)+101*int(y);
+    return lerp(lerp(point(2,"P",id),point(2,"P",id+1),frac(x)),
+                lerp(point(2,"P",id+101),point(2,"P",id+102),frac(x)),frac(y));
+}
+function float front(float x;int word;float alpha){
+    return 5.62+.11*word+(.5-x)*.64+(1.-alpha)*1.96;
+}
+int frame=clamp(int(floor(@Frame+.5))-5246,0,91);
+float t=@Frame/30.;
+float sec=t-175.;
+float focal=point(1,"focal",frame);
+float kick=point(1,"kick",frame);
+float snare=point(1,"snare",frame);
+float travel=point(1,"flow",frame);
+float focus=point(1,"focus",frame);
+float turn=point(1,"turn",frame);
+float wash=point(1,"wash",frame);
+float roll=point(1,"roll",frame);
+vector source=point(1,"P",frame);
+// Keep the shared vanishing point visible in the opening between the two
+// lines of type, then let it swing out of frame with the accelerator.
+source.y=lerp(source.y,491.,wash*chf("../CTRL/mouth"));
+vector night={.0023,.0026,.011};
+vector ice={1.,.99,.96};
+float tau=6.283185307;
+float hit=kick+.48*snare;

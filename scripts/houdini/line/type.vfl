@@ -1,0 +1,73 @@
+// The letter faces follow the vocal. Each successive impression is an
+// actual punch farther away, offset towards the local vanishing point.
+int word=int(f@word);
+int rank=int(f@copyid);
+int key=frame*4+word;
+float alpha=point(1,sprintf("opacity%d",word),frame);
+float age=point(1,sprintf("age%d",word),frame);
+float exit=point(1,sprintf("exit%d",word),frame);
+float trail=point(1,sprintf("trail%d",word),frame);
+float pressure=chf("../CTRL/echo");
+int levels=chi("../CTRL/layers");
+if(alpha<.012||rank>levels){
+    removepoint(0,@ptnum);
+}else{
+    vector uvw=v@local;
+    float u=uvw.x;
+    float v=uvw.y;
+    int plate=int(f@plate);
+    int glyph=int(f@letter);
+    vector p=projectInk(uvw,word,frame);
+    float z=front(u,word,alpha);
+    float q=rank/6.;
+    float factor=1.-smooth(.02,.78,wash)*float(word==3);
+    int small=word<2;
+    float dir=word==3?1.:-1.;
+    float lift=smooth(.018,.15,age-.045*u)*(1.-smooth(.64,1.,exit));
+    float start=smooth(-.006,.09,age-.027*u);
+    float flight=(1.-start)*(1.-start);
+    float hard=chf("../CTRL/depth");
+    float pace=(.44+.56*lift)*pressure*(1.+.15*hit);
+    p.x-=flight*66.;
+    p.y-=dir*flight*23.;
+    z+=plate*.028;
+    if(rank>0){
+        // Extrude away from the lens along the spectral rail itself.
+        // Its direction is (source-centre)/focal in the gate. Placing
+        // copies at greater depths naturally reduces their image size.
+        float peel=exp(-max(0.,age)*6.)*(.67+.33*sin(33.*age-5.*u));
+        float reach=(small?.182:(word==2?.46:.257))+.072*hit+.172*peel+.052*exit;
+        reach*=word==3?.58+.42*factor:1.;
+        float dz=6.*pow(q,1.14)*reach*pace*hard;
+        p=source+(p-source)*(z/(z+dz));
+        z+=dz;
+    }
+    float cold=word==3?1.:0.;
+    float rim=word==3?wash:0.;
+    vector color=lerp(set(.95,.86,.69),set(.956,.71,.48),clamp(v,0.,1.));
+    if(word<2)color=lerp(set(.978,.91,.77),set(.967,.652,.41),v);
+    if(word==3){
+        float r=smooth(.08,.86,rim);
+        vector base=ink(u);
+        vector lit=base*(.013+.068*(1.-v)*(1.-v)+.016*sin(t*8.+22.*u))+set(.008,.009,.018);
+        lit+=pow(max(0.,1.-v),8.)*base*(.135+.16*kick);
+        color=lerp(set(.7,.86,1.05),lit,r);
+    }
+    if(plate==1)color=word==3?lerp(night,ice*(1.08+.35*hit)+ink(u)*.47,rim):night;
+    if(plate==2)color=word==3?lerp(night,ink(u)*.078,rim):set(.005,.004,.017);
+    if(rank>0){
+        vector paints[]=array(set(1.,.126,.017),set(.94,.021,.058),set(.53,.007,.164),
+                             set(.179,.017,.41),set(.045,.034,.45),set(.012,.009,.046));
+        color=paints[rank-1];
+        if(word==3){
+            // Alternate a thin lit lip and a darker impression of its dye.
+            float edge=(rank%2==1?.22:.061)*(.26+.82*(1.-q));
+            color=lerp(color.bgr,ink(u)*edge+night*.68,rim);
+        }
+        if(plate==2)color*=.48;
+    }
+    // The rolled gate is common to the cutouts, sparks and the six rails.
+    @P=spaceP(p,z,focal,roll);
+    @Cd=lerp(night,color,sqrt(alpha));
+    v@N={0,0,1};
+}

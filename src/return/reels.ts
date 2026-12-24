@@ -216,11 +216,26 @@ function gantries(root:T.Group){
 export function recoveryLine(world:T.Scene){
   const root=group(world),reel=wall(root),wheels=gantries(root);
   const lanes=silk.map((_,i)=>web(root,i));
+  const packets=[125.233,126.193,127.732].map((at,i)=>{
+    const runners=(i===2?[-1,1]:[i?1:-1]).map(s=>{
+      const m=new T.Mesh(new T.BoxGeometry(.142,.068,1),new T.MeshBasicMaterial({color:i===1?warm:ice}));
+      root.add(m);m.position.set(s*3.17,deck+.416,0);return m;
+    });
+    return (t:number)=>{
+      const u=ramp(at-.18,at+.49,t);
+      for(const m of runners){
+        m.visible=u>0&&u<1;
+        m.position.z=([79,61,40][i])-u*[25,22,10][i];
+        m.scale.z=.05+Math.sin(Math.PI*u)*4.31;
+      }
+    };
+  });
   const start=strike('kick',123.12).travel;
   return (t:number,r:Sound)=>{
     root.visible=t>=122&&t<128.3;
     if(!root.visible)return;
     const pull=Math.max(0,r.drive-start);
+    packets.forEach(move=>move(t));
     reel(t,pull);wheels.forEach(turn=>turn(t,r.drive));lanes.forEach((move,i)=>move(t,i===5?pull:r.drive));
   };
 }

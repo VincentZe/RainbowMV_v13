@@ -13,6 +13,8 @@ import { entryPanel, exitPanel, grateMid, panelAngle } from './layout';
 import { loadingDeck } from './deck';
 import { upperHall } from './hall';
 import { reactorLights } from './light';
+import { reactorEnergy } from './energy';
+import { launchImpact } from './launch';
 import { tankBank } from './bank';
 import { bufferHall, containment, pipework, vessel } from './works';
 import { lyricGates } from './gates';
@@ -103,7 +105,7 @@ function build(){
   const flow=pipework(world);bufferHall(world,flow.pipe);containment(world);
   const engage=tankBank(world,flow.pipe),hall=upperHall(world,flow.pipe);
   const {ring,readout}=vessel(machine),animate=core(machine),lyrics=lyricGates(world),reload=loadingDeck(world);
-  const light=reactorLights(world),shutter=cam.clone();
+  const light=reactorLights(world),shutter=cam.clone(),energy=reactorEnergy(cam),launch=launchImpact();
   let recover:ReturnType<typeof recoveryLine>|undefined;
   const key=new T.DirectionalLight(0xe8f4ff,2.08);key.position.set(5,14,9);
   const rim=new T.DirectionalLight(0xff9778,1.64);rim.position.set(-6,7,-7);
@@ -141,9 +143,11 @@ function build(){
       }
       c.globalAlpha=.6;
     }
-    gl.render(world,cam);
+    energy(gl,t,r,()=>gl.render(world,cam));
     if(t>149.035&&t<149.25)matchStrings(c,t,cam);
-    c.drawImage(gl.domElement,0,0);c.restore();
+    c.drawImage(gl.domElement,0,0);
+    launch(c,gl,cam,t);
+    c.restore();
   };
 }
 

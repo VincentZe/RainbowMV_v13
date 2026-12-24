@@ -1,9 +1,9 @@
 import * as T from 'three';
-import { beacon, compassR, compassY, crown, flyingPorch, wrapFrieze } from './cloudsdale';
+import { beacon, compassR, compassY, crown, flyingPorch, wrapFrieze } from './scenes/cloudsdale';
 import { flightRenderer } from './starFlight';
-import { temple } from './temple';
+import { temple } from './scenes/temple';
 import { type Ctx, vGradient } from './draw';
-import { bankBeat, pursuit } from './pegasus';
+import { bankBeat, pursuit } from './characters/pegasus';
 import { rhythm } from './rhythm';
 import { H, W, hash2, lerp, smooth } from './util';
 

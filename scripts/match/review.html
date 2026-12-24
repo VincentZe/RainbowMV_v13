@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rainbow Factory · 镜头和材质对比</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101215;color:#eee;font:14px/1.5 "Microsoft YaHei",sans-serif;color-scheme:dark}
+main{width:min(96vw,1920px,calc((100vh - 196px)*16/9));min-width:660px;margin:18px auto}
+header,footer,nav{display:flex;gap:8px;align-items:center}
+strong{font:600 16px "Segoe UI",sans-serif;letter-spacing:.08em;margin-right:auto}
+button,a{font:inherit;color:#c6ccd4;background:none;border:1px solid #394047;padding:6px 12px;border-radius:5px;text-decoration:none;cursor:pointer}
+button:hover,a:hover{border-color:#dae1e3}
+button[aria-pressed=true]{background:#d0f5f6;color:#092325;border-color:transparent}
+figure{margin:12px 0;position:relative;aspect-ratio:16/9;overflow:hidden;background:#050607;--split:50%}
+figure img{position:absolute;inset:0;display:block;width:100%;height:100%}
+#left{clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+#line{position:absolute;left:var(--split);width:2px;height:100%;background:white;box-shadow:0 0 4px #000}
+#line:after{content:'‹  ›';white-space:pre;position:absolute;top:50%;left:1px;transform:translate(-50%,-50%);font:bold 18px Arial;border-radius:50%;padding:7px;color:#111;background:#fff}
+input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:ew-resize}
+figure:focus-within{outline:1px solid #d0f5f6}
+nav{display:grid;grid-auto-flow:column;grid-auto-columns:1fr}
+nav button{padding:5px 0;font-size:13px}
+small{display:block;font:12px/1.4 Consolas,monospace;opacity:.78}
+footer{margin-top:9px;color:#a2abb3;font-size:13px;justify-content:space-between}
+#transport{display:flex;gap:14px;align-items:center;flex:1}
+#transport[hidden]{display:none}
+#transport input{position:static;opacity:1;flex:1;accent-color:#d0f5f6}
+#transport button{padding:2px 12px}
+</style>
+<main>
+  <header>
+    <strong>RAINBOW FACTORY</strong>
+    <button id="previous">上版 / 5eVMat</button><button id="web">网页 / 5eVMat</button><button id="old">初版 / 5eVMat</button>
+    <button id="full">只看 5eVMat</button><a id="png" target="_blank">打开原图 ↗</a>
+  </header>
+  <figure>
+    <img id="right" alt="新版 Match 渲染"><img id="left" alt="对照画面"><div id="line"></div>
+    <input aria-label="对比分界线" type="range" min="0" max="100" step=".1" value="50">
+  </figure>
+  <nav></nav>
+  <footer>
+    <span id="caption"></span><span id="hint">拖动分界线对比 · A / D 切换样帧</span>
+    <div id="transport" hidden>
+      <button id="play">暂停</button>
+      <input aria-label="装配进度" type="range" min="0" max="42" value="0">
+      <span>← / → 逐帧</span>
+    </div>
+  </footer>
+</main>
+<script>
+const root='../../out/match/';
+const inlays=new URLSearchParams(location.search).has('inlays');
+const samples=inlays?[
+  ['gate',0,89.52,'RAINBOW · 网页'],['gate',0,90.58,'FACTORY · 网页'],
+  ['forge',107,108+13/30,'FACTORY · Blender'],['forge',107,109.1,'双牌 · Blender']
+]:[
+  ['forge',107,108+13/30,'机械字'],['forge',107,109.1,'双牌'],
+  ['reactor',127,130+20/30,'罐体外壳'],['reactor',127,133.94,'贴壁上升'],
+  ['reactor',127,134.12,'穿过栅格'],['reactor',127,134+26/30,'反应堆盖'],
+  ['compute',206,206.9,'芯片装配'],['compute',206,209+16/30,'服务器']
+];
+const $=selector=>document.querySelector(selector);
+if(inlays){
+  document.title='Rainbow Factory · 机械字轮廓';
+  $('#previous').textContent='上版 / 本版';
+  $('#web').textContent='原字 / 本版';
+  $('#old').textContent='整圈亮边 / 本版';
+  $('#full').textContent='只看本版';
+}
+let index=samples.findIndex(s=>s[2].toFixed(3)===Number(location.hash.slice(1)).toFixed(3));
+if(index<0) index=0;
+let mode='previous',timer=0;
+const scrub=$('#transport input');
+function pause(){
+  clearInterval(timer);timer=0;
+  $('#play').textContent='播放';
+}
+function seek(n){
+  const count=Number(scrub.max)+1;
+  scrub.value=(n+count)%count;
+  $('#right').src=$('#png').href=root+'type/lock-motion/'+scrub.value+'.jpg?v=4';
+  $('#caption').textContent='网页 · ⅓ 速度 · '+(108+(12+Number(scrub.value))/90).toFixed(3)+' s';
+}
+function play(){
+  if(timer)return pause();
+  $('#play').textContent='暂停';
+  timer=setInterval(()=>seek(Number(scrub.value)+1),1000/30);
+}
+function motion(){
+  pause();
+  history.replaceState(null,'','#motion');
+  $('#transport').hidden=false;
+  $('#hint').hidden=$('#line').hidden=$('figure input').hidden=true;
+  $('#left').style.display='none';
+  for(const b of document.querySelectorAll('header button,nav button'))b.setAttribute('aria-pressed',b.id==='slow');
+  seek(0);play();
+}
+$('#play').onclick=play;
+scrub.oninput=()=>{pause();seek(Number(scrub.value))};
+function split(){
+  const value=+ $('input').value;
+  $('figure').style.setProperty('--split',value+'%');
+  $('#line').hidden=mode==='full'||value===0||value===100;
+}
+function show(){
+  pause();
+  $('#transport').hidden=true;
+  $('#hint').hidden=false;
+  const [shot,start,time,title]=samples[index],stamp=time.toFixed(3);
+  const frame=Math.round(1+(time-start)*30);
+  const still='stills/'+shot+'/'+shot+'_'+Number(stamp)+'.png';
+  const gate=shot==='gate';
+  const file=root+(gate?'type/after/'+time+'.png':'5evmat/'+still)+(inlays?'?markers=3':'');
+  $('#right').src=$('#png').href=file;
+  const ref=inlays&&mode!=='web'?'type/'+(mode==='old'?'outlined':'chamfered')+'/'+(gate?time:'forge_'+Number(stamp))+'.png':
+    inlays?'type/before/'+(gate?time:'5evmat/forge_'+Number(stamp))+'.png':
+    mode==='previous'?'surface/'+still:
+    mode==='old'?'w19/'+shot+'/web/'+String(frame).padStart(4,'0')+'.jpg':'surface/web_'+stamp+'.png';
+  $('#left').src=root+ref;
+  $('#left').hidden=$('input').hidden=mode==='full';
+  $('#left').style.display=mode==='full'?'none':'block';
+  for(const button of document.querySelectorAll('header button'))button.setAttribute('aria-pressed',button.id===mode);
+  [...$('nav').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===index));
+  const before=inlays?(mode==='old'?'整圈亮边':mode==='web'?'原字':'上版'):mode==='previous'?'上版材质 · '+stamp+' s':
+    mode==='old'?'初版 Match · '+(start+(frame-1)/30).toFixed(3)+' s':'当前网页 · '+stamp+' s';
+  const edition=inlays?(gate?'本版 · 网页':'本版 · Blender 5eVMat'):'5eVMat';
+  $('#caption').textContent=(mode==='full'?'':'左侧 '+before+'　/　右侧 ')+edition+' · '+stamp+' s';
+  split();
+}
+function select(i){
+  index=(i+samples.length)%samples.length;
+  history.replaceState(null,'','#'+Number(samples[index][2].toFixed(3)));
+  show();
+}
+samples.forEach(([, ,time,title],i)=>{
+  const button=document.createElement('button');
+  button.innerHTML=title+'<small>'+time.toFixed(3)+' s</small>';
+  button.onclick=()=>select(i);
+  $('nav').append(button);
+});
+if(inlays){
+  const slow=document.createElement('button');
+  slow.id='slow';
+  slow.innerHTML='装配慢放 · 网页<small>108.133 – 108.6 s</small>';
+  slow.onclick=motion;
+  $('nav').append(slow);
+}
+for(const b of document.querySelectorAll('header button'))b.onclick=()=>{
+  mode=b.id;select($('#transport').hidden?index:2);
+};
+$('input').oninput=split;
+addEventListener('keydown',e=>{
+  if(e.altKey||e.ctrlKey||e.metaKey)return;
+  if(!$('#transport').hidden&&(e.code==='ArrowLeft'||e.code==='ArrowRight')){
+    e.preventDefault();pause();seek(Number(scrub.value)+(e.code==='ArrowLeft'?-1:1));return;
+  }
+  if(e.code==='KeyA'||e.code==='KeyD')select(index+(e.code==='KeyA'?-1:1));
+});
+if(inlays&&location.hash==='#motion')motion();
+else show();
+</script>
+</html>

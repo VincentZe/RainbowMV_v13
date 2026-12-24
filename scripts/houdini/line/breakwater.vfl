@@ -1,0 +1,144 @@
+// One common streamline for the incoming web, impact fan, filaments and
+// free droplets. The attachment samples are taken from the actual die edge.
+int mode=int(f@mode);
+vector seed=v@dice;
+vector rng=v@jitter;
+float pulse=f@burst;
+float s=v@local.x;
+float w=v@local.y*2.-1.;
+float phase=f@phase;
+float power=chf("../CTRL/power");
+float size=chf("../CTRL/bars");
+float mist=chf("../CTRL/dust");
+float age=point(1,"age3",frame);
+float exit=point(1,"exit3",frame);
+float force=smooth(5281.,5287.,f)*(1.-smooth(5314.,5324.,f));
+float clock0=flow*1.25+phase;
+float impact=pow(.5+.5*cos(clock0*.67),3.);
+float launch=f@start;
+float tick=f-launch;
+float life=smooth(-2.36,.7,tick)*(1.-smooth(1.25,5.8,tick));
+float energized=lerp(.17+.83*impact,life,pulse);
+float pressure=force*power*f@strength*energized*(1.+.32*hit);
+f@headfade=0.;
+int strand=int(f@strand);
+int branches=int(f@branches);
+float angle=tan(radians(chf("../CTRL/deflection")));
+float division=chf("../CTRL/divide");
+float feather=chf("../CTRL/feather");
+if(pressure<.025 || (mode>=3 && seed.y>mist) || (mode==1 && strand>=branches)){
+    removepoint(0,@ptnum);
+}else{
+    vector rim=v@site;
+    vector outward=v@outward;
+    vector anchor=pose(rim,3,f,age,exit,hit,depth);
+    vector outward3=normalize(pose(rim+outward*4.,3,f,age,exit,hit,depth)-anchor);
+    // Query the animated die after skews and bank. Both sides of the
+    // break follow exactly the same point on its bevel.
+    int face;
+    vector uv;
+    xyzdist(2,anchor,face,uv);
+    if(face>=0)anchor=primuv(2,"P",face,uv);
+    vector axis=set(0.,0.,1.);
+    vector edge=normalize(cross(axis,outward3));
+    float u=rim.x/1512.;
+
+    vector tint=dye(u);
+    vector p=anchor;
+    vector c=tint;
+    float head=lerp(.96,smooth(-2.2,1.07,tick),pulse);
+    float tail=lerp(0.,smooth(1.44,6.1,tick),pulse);
+    vector normal=normalize(cross(edge,axis));
+    vector lateral=normalize(edge+.19*sin(phase)*normal);
+    float spill=.34*sin(phase);
+    float strength=sqrt(pressure);
+    float span=size*strength*f@beam*.192;
+    if(mode==0){
+        // Launch at the actual ribbon. The two straight legs meet at
+        // the rear plate, then run parallel to Z up to the front edge.
+        float z=-10.;
+        float startx=(2.*u-1.)*5.88*chf("../CTRL/ribbon");
+        float sourceX=2.*u-1.;
+        float level=-1.97+.24*sin(sourceX*3.+.54*flow+.28*z)-.67*sourceX*sourceX;
+        level+=.023*sin(sourceX*34.+z*.67-flow*.91);
+        vector incoming=set(startx,level,z);
+        xyzdist(3,incoming,face,uv);
+        if(face>=0)incoming=primuv(3,"P",face,uv);
+        float run=abs(chf("../FACTORY_Z/tz"))*(chi("../CTRL/levels")-1)+.041;
+        vector rear=anchor-axis*run;
+        float along=min(1.,s/.80);
+        p=s<=.80?lerp(incoming,rear,along):lerp(rear,anchor,(s-.80)*5.);
+        vector side=lerp(set(1.,0.,0.),edge,along);
+        p+=side*span*w*(.81+.19*s);
+        c=lerp(tint,white,.17*pow(abs(w),3.)+.22*pow(s,4.));
+        c*=.74+strength*(.49+.62*s+.34*sin(s*24.-flow*2.));
+    }else{
+        // Use the same centreline and the same width distribution on
+        // every part of the cross section until the film tears apart.
+        float tear=.22+.11*(.5+.5*cos(phase*2.));
+        int lane=mode==1?strand:strand%branches;
+        float cut=.5+.14*sin(phase);
+        float left=branches==1?0.:branches==2?(lane==0?0.:cut):lane==0?0.:lane==1?.26:.73;
+        float right=branches==1?1.:branches==2?(lane==0?cut:1.):lane==0?.26:lane==1?.73:1.;
+        float center=left+right-1.;
+        float extent=right-left;
+        float baseLen=chf("../CTRL/reach")*(3.15+2.55*f@strength);
+        float travelZ=baseLen*lerp(.43+.60*strength,.99,pulse);
+        float q=lerp(tail,head,s);
+        float front=s;
+        if(mode>=3){
+            float b=frac(seed.x+flow*(.101+.145*seed.y));
+            float piece=mode==3?.009+.095*pow(rng.y,2.):.007+.012*rng.y;
+            front=clamp(b+piece*(s-.5),.0,1.);
+            q=lerp(tail,head,front);
+        }
+        float stagger=branches==1?1.:.64+.39*(.5+.5*sin(phase+lane*2.43));
+        float path=q+max(0.,q-tear)*(stagger-1.);
+        float z=path*travelZ;
+        float freeZ=max(0.,path-tear)*travelZ;
+        float separate=smooth(tear,tear+.19,path);
+        float taper=pow(max(0.,1.-path),1.26);
+        float envelope=span*(.05+.95*taper);
+        float breakup=division*center*freeZ*.087;
+        vector advance=axis+angle*normalize(normal+edge*spill);
+        p+=advance*z+lateral*breakup;
+        float lag=clock0-6.*path;
+        float foam=exp(-11.*path);
+        float x=center+w*extent;
+        float blend=smooth(1.-feather,1.,front);
+        float fade=max(blend,smooth(.92,1.,q));
+        fade=max(fade,smooth(1.32,1.78,tick)*pulse*(1.-smooth(.0,.20,front)));
+        fade=max(fade,1.-smooth(.025,.105,pressure));
+        if(mode==1){
+            p+=lateral*envelope*x;
+            float vein=pow(1.-abs(x),3.);
+            float rimlight=smooth(.64,1.,abs(x));
+            float splitlight=separate*pow(abs(w),4.);
+            float flash=pow(.5+.5*cos(lag*1.87+x*3.1),4.);
+            float lum=.045+.38*vein+.23*rimlight+.14*flash+.21*splitlight+.34*foam;
+            c=lerp(tint,white,clamp(lum*(1.-.73*blend),0.,1.));
+            c*=.96+.32*rimlight+.34*flash+.38*vein+.30*foam;
+            f@headfade=fade;
+        }else if(mode==2){
+            // Fine veins rake the edges, close to their parent filament.
+            float side=strand%2==0?-1.:1.;
+            float route=center+side*extent*(.70+.30*rng.x);
+            float line=(.004+.010*rng.z)*size*strength*(.34+.66*taper);
+            p+=lateral*(envelope*route+side*(.014*z+.02*freeZ)+w*line);
+            p+=normal*(rng.x-.47)*z*.034;
+            c=lerp(tint,white,.28+.53*rng.z)*(1.27+.42*sin(2.*lag));
+            f@headfade=fade;
+        }else{
+            float bulb=sqrt(max(0.,1.-pow(2.*s-1.,2.)));
+            float width=(mode==3?.004+.020*pow(rng.z,2.):.008+.024*pow(rng.z,2.));
+            p+=lateral*((rng.x-.5)*(span*1.89+z*.14)+width*w*bulb*strength);
+            p+=normal*(rng.y-.5)*z*.102;
+            p.y-=.0016*z*z;
+            c=lerp(tint,white,.34+.6*s)*(1.35+1.26*s);
+            f@headfade=fade;
+        }
+        c*=.71+.39*strength;
+    }
+    @P=p;
+    @Cd=c;
+}

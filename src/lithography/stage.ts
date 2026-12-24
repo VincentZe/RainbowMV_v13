@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { machining, node, black, oxide, steel, nickel, copper, aqua } from '../machining';
+import { machining, node, black, oxide, steel, nickel, copper, aqua } from '../studio/machining';
 import { PI, cos, sin, tau, ramp } from '../sugar/design';
 import { lerp } from '../util';
 import { intensity, waferHit } from './path';
@@ -68,9 +68,12 @@ export function stage(world:T.Scene){
   const print=resist(chuck);
   return (t:number)=>{
     const {x,row,power}=traverse(t),exit=ramp(201.69,203.25,t);
-    truck.position.x=x-exitX*exit;
+    const expose=Math.max(...[197.663,198.062,198.621,199.215,199.985,200.738,201.508]
+      .map(at=>Math.exp(-Math.abs(t-at)*20)));
+    const detent=(at:number)=>ramp(at-.085,at,t)-ramp(at,at+.16,t);
+    truck.position.x=x-exitX*exit+.118*detent(202.274)-.093*detent(203.811);
     chuck.position.y=(3.05-row*.457)*ramp(193.84,194.19,t)*(1-exit);
-    print(t,row,power);
+    print(t,row,power+1.72*expose);
     return {x,power};
   };
 }

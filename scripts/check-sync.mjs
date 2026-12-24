@@ -3,7 +3,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 
-const audio=JSON.parse(readFileSync(new URL('../data/audio.json',import.meta.url)));
+const audio=JSON.parse(readFileSync(new URL('../assets/data/audio.json',import.meta.url)));
 const times=audio.onsets.kick.filter(([,s])=>s>=0.8).map(([t])=>t);
 const fps=30, area=96*54;
 const ranges=[[38.55,64.686],[87.7475,112.3465],[112.3465,143.1],[143.1,161.5445],[186.44,209.5]];

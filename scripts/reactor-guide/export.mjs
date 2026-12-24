@@ -5,7 +5,7 @@ import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 
 const root = path.resolve(import.meta.dirname, '../..');
-const out = path.join(root, 'out/reactor-guide');
+const out = path.join(root, 'out/shots/SH070_reactor/reactor-guide');
 const server = await createServer({
   root, cacheDir: 'node_modules/.vite-reactor-guide', logLevel: 'error',
   server: { host: '127.0.0.1', port: 5231, hmr: false },

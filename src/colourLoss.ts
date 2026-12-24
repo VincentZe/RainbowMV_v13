@@ -12,13 +12,14 @@ import { strikes, release } from './arena/reprise';
 
 // Indexed by ink station, red through violet. The colour proof, the world and
 // the moving type all lose the same ink, even across an edit or a direct seek.
-const off = [Infinity, Infinity, Infinity, 140.034, 133.882, 114.643];
+// The missing violet plate is local to the printing sequence. The full
+// spectrum returns when the camera passes through the print into the plant.
+const pressLoss=114.643, returnStart=122.12, returnEnd=122.9;
 const on = [168.35, 169.59, 171.06, 172.306, 173.476, 174.819];
 export function pigment(i:number,t:number) {
   const loss=strikes[5-i].at;
-  const first=1-smooth((t-off[i])/1.32+.5);
-  const prism=smooth((t-152.06)/.31);
-  return Math.max(first,prism)*(1-smooth((t-loss-.04)/.29))+smooth((t-on[i])/.95+.24);
+  const press=i===5?smooth((t-pressLoss)/1.32+.5)*(1-ramp(returnStart,returnEnd,t)):0;
+  return (1-press)*(1-smooth((t-loss-.04)/.29))+smooth((t-on[i])/.95+.24);
 }
 
 function makeGrade(canvas:HTMLCanvasElement) {
@@ -141,7 +142,7 @@ function redThread(c:Ctx,t:number) {
 
 let grade:ReturnType<typeof makeGrade> | undefined;
 export function gradePrint(c:Ctx,t:number) {
-  if(t<off[5]-.66||t>on[5]+.76)return;
+  if(t<pressLoss-.66||(t>=returnEnd&&t<strikes[0].at)||t>on[5]+.76)return;
   (grade??=makeGrade(c.canvas))(c,t);
   if(t>=release&&t<168.71)redThread(c,t);
 }

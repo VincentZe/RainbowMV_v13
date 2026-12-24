@@ -20,10 +20,10 @@ export let score: {fps:number; levels:number[][]; accents:[number,number][]};
 
 export async function loadData() {
   const [a, l, m, music] = await Promise.all([
-    fetch('/data/audio.json').then((r) => r.json()),
-    fetch('/data/lyrics.json').then((r) => r.json()),
-    fetch('/data/motion.json').then((r) => r.json()),
-    fetch('/data/score.json').then((r) => r.json()),
+    fetch('/assets/data/audio.json').then((r) => r.json()),
+    fetch('/assets/data/lyrics.json').then((r) => r.json()),
+    fetch('/assets/data/motion.json').then((r) => r.json()),
+    fetch('/assets/data/score.json').then((r) => r.json()),
   ]);
   A = a; LINES = l.lines; M = m; score = music;
 }

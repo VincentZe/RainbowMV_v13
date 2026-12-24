@@ -2,11 +2,11 @@ import * as T from 'three';
 import { LINES } from './data';
 import type { Ctx } from './draw';
 import { paperCity } from './paperCity';
-import { camera } from './motion';
+import { camera } from './core/motion';
 import { land, rhythm } from './rhythm';
 import { type } from './spectrum';
 import { flightRenderer, offlineExposure } from './starFlight';
-import { cloudCity } from './storybook';
+import { cloudCity } from './scenes/storybook';
 import { acropolis, ice, ink, ivory, mint, orange } from './sugar/acropolis';
 import { cos, mod, ramp, silk, sin } from './sugar/design';
 import { H, W } from './util';
@@ -35,8 +35,8 @@ const keys=[
   [76.04,-187,-94,667,   39,-76,95,-.032,47,.83],
   [76.43,-533,-259,568,-396,-186,224,-.123,44,.25],
   [76.84,-506,-280,582,-306,-204,224,-.051,46,.62],
-  [77.05,-531,-373,556,-402,-344,254,-.103,46,.94],
-  [77.43, 235,-446,567, 386,-348,254, .121,44,.88],
+  [77.115,-518,-373,556,-402,-344,254,-.103,46,.94],
+  [77.465, 235,-446,567, 386,-348,254, .121,44,.88],
   [77.85, 238,-371,469,  12,-224,60, .086,44,.53],
   [78.29, 108,-121,585, -48,  5,136,-.082,46,.56],
   // Land the whole word on its downbeat; pull out on the sustained syllables.
@@ -213,7 +213,24 @@ function build(){
   const world=new T.Scene(),cam=new T.PerspectiveCamera(49,W/H,3,6600),gl=flightRenderer();
   const shutter=cam.clone(),sky=new T.Color(ink);
   const {sides,grid,drift}=acropolis(world),caption=lettering(world,sides),feed=cables(world),lock=warehouseGate(world);
+  const pins=sides.map(({leaf,s})=>{
+    const bolt=new T.Group();leaf.add(bolt);
+    for(const d of [-1,1]){
+      const bar=new T.Mesh(new T.BoxGeometry(43,10,7),new T.MeshBasicMaterial({color:ice}));
+      bar.position.set(0,64*d,21);bolt.add(bar);
+      const cap=new T.Mesh(new T.BoxGeometry(11,14,9),new T.MeshBasicMaterial({color:orange}));
+      cap.position.set(-s*14,64*d,21);bolt.add(cap);
+    }
+    return (t:number)=>{
+      const at=s<0?82.945:83.159,stop=s<0?83.907:84.676;
+      const stroke=ramp(at-.085,at,t)-ramp(stop-.057,stop+.068,t);
+      bolt.visible=t>82.74&&t<85.16;
+      bolt.scale.x=.001+.999*ramp(82.74,82.88,t)*(1-ramp(84.83,85.16,t));
+      bolt.position.x=-s*(68+22*stroke);
+    };
+  });
   return (c:Ctx,t:number,hall:Hall)=>{
+    pins.forEach(move=>move(t));
     const {drive,kick}=rhythm(t);
     const span=track(cam,t,kick);
     const open=.055*land(t-86.236,.064)+.945*ramp(86.38,86.74,t);
@@ -223,8 +240,9 @@ function build(){
       const turn=Math.PI/2*ramp(hit-.06,hit+.34,t);
       rotor.rotation.z=s*(t*.63+drive*.095+turn+1.53*ramp(78.4,78.96,t)+1.32*ramp(81.19,81.72,t));
       const release=ramp(0,.55,t-(t<78.4?hit:t<80?cue(8,8):cue(9,5)));
-      wave.visible=release>0&&release<1;
-      wave.scale.setScalar(1+release*.64);wave.material.opacity=1-release;
+      const flash=Math.max(...[83.907,84.676].map(hit=>Math.exp(-Math.abs(t-hit)*16)));
+      wave.visible=release>0&&release<1||flash>.035;
+      wave.scale.setScalar(1+release*.64);wave.material.opacity=Math.max(1-release,flash);
       leaf.position.x=s*(113+227*open);
     }
     grid.visible=t<86;

@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Rainbow Factory · 后半段静帧</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./review.css">
+<style>
+  body{width:min(94vw,1940px)}
+  header {height:70px}
+  article {display:grid;grid-template-columns:minmax(0,1fr) 245px;gap:22px}
+  figure {margin:0;display:flex;flex-direction:column;gap:12px}
+  #large {width:100%;aspect-ratio:16/9;object-fit:contain;border-radius:7px;display:block;background:#060608}
+  #rail {overflow:auto;position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;gap:10px;align-content:start;scrollbar-width:thin}
+  #rail button{display:block;text-align:left;padding:4px 4px 2px}
+  #rail img {width:100%;display:block;aspect-ratio:16/9;border-radius:4px}
+  #rail span {margin-left:2px;color:#aaaebb;line-height:22px;font:12px Consolas,monospace}
+  #rail .selected {background:#203b34;box-shadow:inset 0 0 0 1px var(--mint)}
+  #rail .selected span {color:var(--mint)}
+  #sections{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-bottom:18px}
+  #sections button {padding:7px 12px;color:var(--muted)}
+  #sections .active{background:#32343e;color:white}
+  article {max-width:calc((100dvh - 211px) * 16/9 + 267px);margin:auto}
+  #sections,header {max-width:calc((100dvh - 211px) * 16/9 + 267px);margin-inline:auto}
+  #sections span {margin-left:auto;font-size:12px;color:#a6a9bc}
+  figcaption {display:flex;align-items:center;gap:18px}
+  figcaption button{padding:5px 12px;border:1px solid var(--line)}
+  #number {font:14px Consolas,monospace;color:var(--mint)}
+  #global {color:var(--muted);font-size:12px}
+  #play {font-size:13px;color:var(--mint)}
+  @media(max-width:1000px){article{grid-template-columns:minmax(0,1fr) 130px}#rail{grid-template-columns:1fr}#sections{gap:6px}}
+</style>
+</head>
+<body>
+<header><h1>Rainbow Factory</h1><span class="tag">CYCLES</span><nav><a href="./index.html">返回影片审片页 ↗</a></nav></header>
+<div id="sections"><span>静帧小样　·　← → 切换　·　点击画面放大</span></div>
+<article>
+  <figure>
+    <a id="link" target="_blank" rel="noopener"><img id="large" alt="选中的试渲染静帧"></a>
+    <figcaption><span id="number"></span><span id="global"></span><a id="play" hidden>播放这段 ↗</a><div class="spacer"></div>
+      <button id="previous">上一张</button><button id="following">下一张</button>
+    </figcaption>
+  </figure>
+  <aside><div id="rail"></div></aside>
+</article>
+<script type="module">
+const $=id=>document.getElementById(id);
+const root='/out/cycles/';
+const {stills:sets}=await (await fetch(root+'qc/review.json',{cache:'no-store'})).json();
+const info={movie:'成片截图',proof:'新版 Blender 底图试帧',city:'备选效果，正片保留线框'};
+const buttons={},items=[];
+let current;
+function select(index){
+  const row=items[(index+items.length)%items.length];
+  if(!current||row.id!==current.id){
+    if(current)buttons[current.id].classList.remove('active');
+    buttons[row.id].classList.add('active');
+    $('rail').replaceChildren(...items.filter(x=>x.id===row.id).map(x=>x.item));
+  }
+  current?.item.classList.remove('selected');
+  current=row;
+  row.item.classList.add('selected');
+  row.item.scrollIntoView({block:'nearest'});
+  $('large').src=$('link').href=row.src;
+  $('number').textContent=row.time+' s  /  F '+row.f;
+  $('global').textContent=info[row.kind];
+  $('play').hidden=row.kind!=='movie';
+  $('play').href='./index.html?t='+row.time;
+  history.replaceState(null,'','?f='+row.f);
+}
+for(const {id,label,kind,images} of sets){
+  const b=document.createElement('button');
+  const first=items.length;
+  b.onclick=()=>select(first);
+  b.textContent=label;
+  buttons[id]=b;
+  $('sections').insertBefore(b,$('sections').lastElementChild);
+  for(const {f,src,thumb} of images){
+    const item=document.createElement('button'),time=(f/30).toFixed(3);
+    const i=items.length;
+    item.innerHTML='<img loading="lazy" alt="" src="'+root+thumb+'"><span>'+time+' s</span>';
+    item.onclick=()=>select(i);
+    items.push({id,item,f,time,src:root+src,i,kind});
+  }
+}
+$('previous').onclick=()=>select(current.i-1);
+$('following').onclick=()=>select(current.i+1);
+window.addEventListener('keydown',e=>{
+ if(e.key==='ArrowLeft')$('previous').click();
+ if(e.key==='ArrowRight')$('following').click();
+});
+const pick=Number(new URLSearchParams(location.search).get('f')??3970);
+if(items.length)select(items.reduce((a,b)=>Math.abs(a.f-pick)<=Math.abs(b.f-pick)?a:b).i);
+else $('global').textContent='尚未生成试帧';
+</script>
+</body>
+</html>

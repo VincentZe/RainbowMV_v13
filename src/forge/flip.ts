@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { aqua, black, machining, nickel, node, oxide, steel } from '../machining';
+import { aqua, black, machining, nickel, node, oxide, steel } from '../studio/machining';
 import { clutch } from './typeRig';
 import { type } from '../spectrum';
 import { cos, PI, ramp, silk, sin } from '../sugar/design';

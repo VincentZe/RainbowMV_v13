@@ -46,7 +46,7 @@ export async function encodeMaster(page, { from, to, fps, out, audio }) {
           const count = Math.min(fps, frameCount - first);
           for (let local = 0; local < count; local++) {
             const i = first + local;
-            window.__mv.draw(from+i/fps);
+            await window.__mv.draw(from+i/fps);
             const frame = new VideoFrame(canvas, {timestamp:Math.round(i*1e6/fps),duration:Math.round(1e6/fps)});
             try { encoder.encode(frame, {keyFrame:local === 0}); } finally { frame.close(); }
             if (encoder.encodeQueueSize > 7) {

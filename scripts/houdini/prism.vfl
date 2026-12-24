@@ -1,0 +1,102 @@
+// Inputs are attached to the unrolled type by the same grid as the wash.
+// One anchor holds several rays. The optical spikes are assigned to a
+// separate stream so they can be dialled out without affecting the jets.
+float dt=@Frame-f@onset;
+float amplitude=f@strength;
+float lengthscale=chf("../PRISM/length");
+float aperture=chf("../PRISM/aperture");
+float energy=chf("../PRISM/power");
+float width=chf("../PRISM/thickness");
+float scatter=chf("../PRISM/scatter");
+float offset=v@seed.x;
+float rate=v@seed.y;
+float hue=clamp(v@site.x,0.,1.);
+int member=int(f@ray);
+float attack=smooth(-2.75,.0,dt);
+float transient=exp(-max(0.,dt)/2.56);
+float iris=attack*transient*amount*amplitude;
+float emission=attack*exp(-max(0.,dt)/4.2)*amount*amplitude;
+float reach=.06+.94*smooth(-2.16,1.18,dt);
+float fade=smooth(2.16,10.0,dt);
+float waft=sin(f@onset*2.37);
+float rolloff=1.-smooth(4.2,10.2,dt);
+float glow=chf("../PRISM/bloom");
+vector basis=rad;
+vector shades[]=array(set(1.,.021,.064),set(1.,.147,.014),set(1.,.47,.037),
+ set(.96,.92,.078),set(.063,1.,.38),set(.021,.706,1.),set(.065,.256,1.),set(.66,.12,1.));
+float h=clamp(7.*hue,0.,6.999);
+vector tint=lerp(shades[int(h)],shades[int(h)+1],frac(h));
+vector hot=set(1.,.995,.93);
+float z=4.78;
+vector origin=root;
+vector out=0.;
+float size=0.;
+float intensity=0.;
+float white=0.;
+if(k<=1){
+    // The ray shoots towards the camera with its root locked to the stroke.
+    float phase=(s*(1.-fade)+fade);
+    float extent=(242.+380.*amplitude+93.*waft)*(1.+.36*beat);
+    float reach2=reach*lengthscale;
+    if(k==1){
+        extent*=.21+rate*1.06;
+        reach2*=smooth(-2.3+1.4*a.z,1.4*b.z+.69,dt);
+    }
+    float dist=extent*reach2*phase;
+    float edge=(offset-.5)*2.;
+    float drift=0.;
+    if(k==1)drift=scatter*edge*(4.0+(.018+.062*rate)*dist);
+    z=4.78/(1.+dist/max(185.,length(dv)));
+    out=basis*dist+tangent*drift;
+    float core=exp(-2.65*phase);
+    float travelling=pulse((phase-(.052+.194*(dt+1.)+.13*b.y))/.077);
+    if(k==0){
+        intensity=emission*(5.8*core+.64+1.67*travelling)*pow(1.-s,.56);
+        size=width*(3.28+4.4*amplitude)*(.88+.43*phase)*(1.-.68*s);
+        white=.14+.59*exp(-3.7*phase)+.22*travelling;
+    }else{
+        intensity=emission*(.62+1.03*travelling)*(.19+1.55*pow(a.z,2.))*(1.-s);
+        size=width*(.46+1.54*pow(b.x,2.))*(1.-.62*s);
+        white=.11+.46*travelling;
+        intensity*=.27+.73*pow(.5+.5*cos(17.*s+12.*b.z+.59*dt),.33);
+    }
+}else if(k==2){
+    // The diffraction axis stays in the camera gate. A narrow cross and
+    // two diagonal families share the same aperture for all seven glyphs.
+    float axis=floor(member*.5);
+    float direction=member%2==0?1.:-1.;
+    float angles[]=array(-.027,1.5438,.732,-.839,.029);
+    float spans[]=array(248.,86.,69.,62.,158.);
+    float sizes[]=array(2.63,1.54,.85,.94,.68);
+    float powers[]=array(3.9,2.71,1.34,1.4,1.11);
+    float angle=angles[int(axis)]+.009*sin(t*4.)-roll;
+    vector u=set(cos(angle),sin(angle),0.);
+    float phase=s*s;
+    float span=spans[int(axis)]*(.53+amplitude*.83)*aperture*(.35+.65*attack)*(.94+.18*waft*direction);
+    out=u*(direction*span*phase);
+    intensity=powers[int(axis)]*iris*exp(-3.15*phase)*(1.-phase)*glow;
+    size=sizes[int(axis)]*width*(.97-.69*phase+2.76*exp(-phase*14.));
+    white=.91*exp(-4.7*phase)+.038;
+}else{
+    // Short colour-separated splinters outside the hot core.
+    float q=dt-2.34*b.y;
+    float expansion=sat((q+1.)/(5.36+2.*offset));
+    float drift=(a.x-.5)*(9.+71.*expansion)*scatter;
+    float path=(37.+429.*b.z)*expansion*lengthscale;
+    float streak=(4.+96.*pow(rate,2.))*smooth(-.8,1.,q);
+    float dist=max(.0,path-(1.-s)*streak);
+    z=4.72/(1.+dist/max(160.,length(dv)));
+    out=rad*dist+tangent*drift;
+    size=(.53+2.46*pow(b.x,2.))*(.51+.49*s);
+    intensity=amplitude*amount*smooth(-1.5,.2,q)*(1.-smooth(.21,.97,expansion))*(.28+1.51*s*s);
+    white=.19+.67*s;
+}
+vector screen=origin+out-centre;
+float px=cos(roll)*screen.x+sin(roll)*screen.y;
+float py=sin(roll)*screen.x-cos(roll)*screen.y;
+@P=set(px*z/eye,py*z/eye,-z);
+@Cd=lerp(tint,hot,sat(white));
+v@tint=tint;
+f@burst=iris*glow*energy*chi("../PRISM/pass2");
+f@width=max(.000001,size*z/eye);
+f@Alpha=max(0.,energy*intensity*rolloff*chi(sprintf("../PRISM/pass%d",k)));

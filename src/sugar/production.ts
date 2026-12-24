@@ -27,6 +27,7 @@ function bearing(c:Ctx,radius:number,angle:number,n:number) {
 function feed(c:Ctx,s:Sound,r:Rhythm,notes:number[]) {
   const t=s.t, spread=ramp(43.16,44.692,t);
   const head=-2220+1091*invLerp(40.66,41.623,t)**1.6+1129*invLerp(41.623,42.581,t);
+  const pressure=(k:number)=>Math.max(r.banks[k],Math.exp(-Math.abs(t-[41.623,42.581,43.914][k])*18));
   const wrap=ramp(42.581,43.908,t);
   c.save();c.beginPath();c.rect(-2220,-700,t<42.581?head+2220:2900,1900);c.clip();
   for(let i=0;i<silk.length;i++) {
@@ -36,7 +37,7 @@ function feed(c:Ctx,s:Sound,r:Rhythm,notes:number[]) {
     track.bezierCurveTo(-2130,0,-2060,j*17,-1930,j*17);
     for(let k=0;k<3;k++){
       const x=-1480+k*351;
-      const h=j*(18-14*r.banks[k]);
+      const h=j*(18-15.6*pressure(k));
       track.bezierCurveTo(x-174,j*17,x-157,h,x-117,h);
       track.lineTo(x+117,h);track.quadraticCurveTo(x+145,h,x+176,j*17);
     }
@@ -44,6 +45,14 @@ function feed(c:Ctx,s:Sound,r:Rhythm,notes:number[]) {
     if(wrap>0)track.arc(0,356,radius,-PI/2,PI*(-.5+1.97*wrap));
     path(c,track,coal,18+spread*9);
     path(c,track,silk[i],9+notes[i]*8+spread*6);
+    for(const [k,hit] of [41.623,42.581,43.914,45.654].entries()){
+      const age=t-hit;
+      if(age<0||age>.42)continue;
+      const pos=[740,1091,1442,2250][k]+3350*age;
+      c.save();c.globalAlpha=1-ramp(.13,.42,age);
+      c.setLineDash([96+78*age,8200]);c.lineDashOffset=-pos+i*7;
+      path(c,track,white,10);c.restore();
+    }
     c.save();c.setLineDash([29+63*r.hat,425+31*i-63*r.hat]);
     c.lineDashOffset=-t*342-r.turn*124-i*14;path(c,track,white,6+6*spread);c.restore();
   }
@@ -55,7 +64,7 @@ function feed(c:Ctx,s:Sound,r:Rhythm,notes:number[]) {
     ray(c,0,-size,0,size,white,13);ring(c,0,0,size*1.2,white,2);c.restore();
   }
   for(let k=0;k<3;k++) {
-    const x=-1480+k*351, hit=r.banks[k];
+    const x=-1480+k*351, hit=pressure(k);
     const gap=14+(1-hit)*(100+notes[k]*129+41*(2-k));
     for(const side of [1,-1]) {
       hammer(c,x,-side*gap,301,side,silk[1+2*k],hit);
@@ -75,7 +84,8 @@ function feed(c:Ctx,s:Sound,r:Rhythm,notes:number[]) {
 function drum(c:Ctx,s:Sound,r:Rhythm,notes:number[]) {
   pose(c,0,356);
   dot(c,0,0,503,coal);
-  const spin=r.turn*PI/16+s.t*.14;
+  const tooth=[42.581,43.914,45.654].reduce((v,at)=>v+ramp(at-.047,at+.078,s.t),0);
+  const spin=r.turn*PI/16+s.t*.14+tooth*PI/8;
   bearing(c,499,spin,150);
   for(let i=0;i<12;i++) {
     pose(c,0,0,1,i*tau/12+spin*.5);
@@ -158,6 +168,19 @@ function refinery(c:Ctx,t:number,r:Rhythm) {
   const orbit=-.52*lean+.12*r.turn;
   const size=.24+.76*ramp(47.22,48.19,t);
   pose(c,960,540,size);c.translate(-960,-540);printTower(c,t,r);c.restore();
+  // The last guide is closer than the barrel, so its highlight clears five frames later.
+  if(t>48.02&&t<48.34){
+    const u=ramp(48.02,48.34,t),a=orbit+.52;
+    pose(c,960,540,1,a);c.globalAlpha=.9*sin(PI*u);
+    for(let i=0;i<6;i++){
+      c.rotate(tau/6);
+      const near=318+818*u*u;
+      ray(c,near,0,near*1.86,0,steel,24);
+      ray(c,near,0,near*1.75,0,i%2?cyan:orange,8);
+      ray(c,near,0,near*1.16,0,white,4);
+    }
+    c.restore();
+  }
   // Reverse painter order: fill the annulus between consecutive races,
   // leaving a clear sightline onto the moving rails at the far end.
   for(let j=2;j>=0;j--){

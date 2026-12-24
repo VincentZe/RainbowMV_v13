@@ -1,0 +1,53 @@
+// Local letterpress coordinates to the accelerator. All distances after this
+// transform are world units. The rail runs along +Z. No camera reads here.
+function vector dye(float u){
+    vector colors[]=array(set(1.,.008,.037),set(1.,.155,.006),set(1.,.67,.012),
+        set(.004,.86,.38),set(.007,.23,1.),set(.47,.027,1.));
+    float q=clamp(u*6.-.5,0.,4.9999);
+    return lerp(colors[int(q)],colors[int(q)+1],smooth(.24,.76,frac(q)));
+}
+function vector pose(vector p; int w; float f,age,exit,hit,depth){
+    float small=w<2;
+    float width=w==0?432.:w==1?648.:1512.;
+    float u=p.x/width;
+    float v=p.y/314.;
+    float smallstep=smooth(5254.,5258.,f);
+    float top=smooth(5259.,5264.,f);
+    float slide=smooth(5277.,5284.,f);
+    float h=w==0?lerp(2.54,.974,smallstep):w==1?.974:w==2?2.17:2.54;
+    float span=w==0?lerp(4.36,1.49,smallstep):w==1?2.54:w==2?10.79:10.48;
+    float x0=w==0?lerp(-.48,-4.57,smallstep):w==1?-2.25:w==2?-.15:.16;
+    float y0=small?lerp(1.26,3.12,top):w==2?1.26:-1.98;
+    float dt=age-.033*u;
+    float entry=1.-smooth(-.025,.125,dt);
+    float snap=sin(dt*32.-1.12)*exp(-max(0.,dt)*10.);
+    float yaw=(w==3?-.036:.046)+.48*entry;
+    float x=(u-.5)*span;
+    float y=(v-.5)*h;
+    float z=(w==3?.18:w==2?.02:-.09)+.12*hit-.02+snap*.37;
+    float bank=w==3?-.023:.042;
+    float side=w==3?-1.:1.;
+    float hinge=side*(-1.05*entry+.067*snap);
+    vector point=set(x*cos(yaw),y*cos(hinge),-x*sin(yaw)+y*sin(hinge));
+    point=set(point.x*cos(bank)-point.y*sin(bank),point.y*cos(bank)+point.x*sin(bank),point.z);
+    point+=set(x0-1.8*entry,y0+side*(.43*entry+.064*hit)+.20*(1.-slide),
+               z-6.9*entry);
+    point.y+=side*.073*x*x/(span*.55);
+    point.x+=.14*sin((f-5281.)*.092);
+    // Depth runs along the same rail for the cases and their mounting ribs.
+    float body=p.z<-.34?-.34+(p.z+.34)*depth:p.z;
+    point.z+=body*(small?.62:w==2?1.33:1.);
+    point+=set(2.42*exit,side>0.?2.6*exit:.48*exit,13.6*exit);
+    return point;
+}
+int frame=clamp(int(@Frame+.5)-5246,0,91);
+float f=@Frame;
+float tau=6.283185307;
+float kick=point(1,"kick",frame);
+float snare=point(1,"snare",frame);
+float hit=kick+.52*snare;
+float wash=point(1,"wash",frame);
+float flow=point(1,"flow",frame)*chf("../CTRL/speed");
+float depth=chf("../CTRL/depth");
+vector white={1.,.96,.89};
+vector night={.002,.003,.013};

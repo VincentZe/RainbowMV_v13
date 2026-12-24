@@ -1,0 +1,50 @@
+// Only colour and light change after the physical Z copies.
+int rank=@ptnum/max(npoints(2),1);
+i@tier=rank;
+int word=int(f@word);
+int part=int(f@part);
+int count=chi("../CTRL/levels");
+float alpha=point(1,sprintf("opacity%d",word),frame);
+float energy=chf("../CTRL/diodes");
+float u=v@coord.x/1512.;
+float v=v@coord.y/314.;
+vector pigment=dye(u);
+float burn=smooth(5281.6,5287.,f-u*1.55)*(1.-smooth(5312.,5322.,f));
+float high=pow(.5+.5*sin(2.7*@P.x+1.66*@P.y+f*.32),8.);
+float fall=pow(.73,rank);
+vector c=night;
+if(word!=3){
+    vector paints[]=array(set(.95,.132,.024),set(.93,.021,.053),set(.57,.008,.15),
+                        set(.24,.016,.39),set(.063,.034,.45),set(.021,.018,.174),set(.014,.011,.065));
+    c=paints[clamp(rank-1,0,6)]*(.72+.23*v+.18*high);
+    if(part==2 && rank>0)removepoint(0,@ptnum);
+    if(part==1)c*=.23;
+    if(rank==0)c=part==2?lerp(set(.96,.67,.42),set(1.03,.945,.777),v)+high*.038:night;
+}else{
+    vector hue=lerp(set(.56,.84,1.03),pigment,.29+.54*burn);
+    if(part==2){
+        if(rank!=count-1)removepoint(0,@ptnum);
+        c=night*.52+pigment*.012;
+    }else if(part==3 || part==4){
+        float bulb=.88+.12*sin(f*.47+f@slot*.27-f@letter*.76-rank*.62);
+        float intensity=part==3?bulb:chf("../CTRL/wire")*.88;
+        c=lerp(hue,white,.71-.06*rank)*energy*(.68+.32*burn)*fall*intensity*3.63*(1.+.32*hit);
+        if(rank>0 && chi("../CTRL/inside")){
+            // Intersect the actual animated front plate, including all counters.
+            // A ray through a neighbouring letter must not turn on this light.
+            matrix cam=chi("../CTRL/detail")?optransform("/obj/DETAIL"):optransform("/obj/CAM");
+            vector eye=set(0.,0.,0.)*cam;
+            vector pos,uv;
+            int prim=intersect(2,eye,@P-eye,pos,uv);
+            int visible=0;
+            if(prim>=0){
+                int vertex=primpoint(2,prim,0);
+                visible=int(point(2,"part",vertex))==2 && int(point(2,"letter",vertex))==int(f@letter);
+            }
+            if(!visible)c=night*.48;
+        }
+    }else if(part==0){
+        c=rank==0?lerp(white,pigment,.32)*(.88+.34*burn):night*.64+pigment*.016*fall;
+    }
+}
+@Cd=c*sqrt(alpha);

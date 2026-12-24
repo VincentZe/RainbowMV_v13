@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { black, machining, nickel, node, oxide, steel } from '../machining';
+import { black, machining, nickel, node, oxide, steel } from '../studio/machining';
 import { hash2 } from '../util';
 import { aspect, handover, silicon } from '../lithography/silicon';
 import { ramp } from '../sugar/design';
@@ -89,7 +89,9 @@ export function packages(parent:T.Group){
   return (t:number)=>{
     mat.uniforms.clock.value=t;
     const lift=ramp(handover,206.224,t);
-    field.visible=lift<1;field.position.z=chipZ-6*lift;
+    // Drop the surrounding wafer out of the frustum behind the rising carrier.
+    const exit=ramp(206.028,206.57,t);
+    field.visible=exit<1;field.position.z=chipZ-6*lift-48*exit*exit;
     field.scale.setScalar(1+.78*lift);
     pieces.forEach(({group,carrier,frame,ram,x,y},i)=>{
       const move=1-ramp(206.935+.08*i,[207.285,207.476,207.862,208.055][i],t);

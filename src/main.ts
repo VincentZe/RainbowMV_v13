@@ -1,9 +1,11 @@
-import { loadStudioType } from './studioDies';
+import { loadStudioType } from './studio/studioDies';
+import { loadRimSmoke } from './reactor/energy';
+import { matchReader } from './effects/matchPlates';
 import { loadData } from './data';
 import { initPost, renderFrame } from './frame';
-import { petArrival } from './workspace';
-import { modelPreview } from './modelPreview';
-import { SCENES, SEGMENTS, T } from './scenes';
+import { petArrival } from './scenes/workspace';
+import { modelPreview } from './scenes/modelPreview';
+import { SCENES, SEGMENTS, T } from './scenes/scenes';
 import { warmPressLine } from './pressLine';
 import { machinery } from './machineType';
 import { assemblyStart } from './overture';
@@ -21,14 +23,17 @@ const RENDER = params.has('render');
 declare global { interface Window { __mv: any } }
 
 async function boot() {
-  await Promise.all([loadData(),loadStudioType()]);
+  await Promise.all([loadData(),loadStudioType(),loadRimSmoke()]);
   await document.fonts.load('700 80px Bahnschrift');
   initPost();
+  const match = params.get('match') === '1' ? matchReader(RENDER) : undefined;
 
   if (RENDER) {
     enableFlightExposure();
     document.body.classList.add('render');
-    const draw = (t: number) => renderFrame(ctx, t);
+    const draw = match
+      ? async (t:number) => renderFrame(ctx,t,await match.frame(t))
+      : (t:number) => renderFrame(ctx,t);
     window.__mv = {
       ready: true,
       draw,
@@ -36,8 +41,8 @@ async function boot() {
       segments: SEGMENTS,
       scenes: SCENES.map((s) => ({ id: s.id, start: s.start, end: s.end })),
       frame(t: number, type = 'image/jpeg', q = 0.95) {
-        draw(t);
-        return canvas.toDataURL(type, q);
+        const result = draw(t);
+        return typeof result==='string' ? canvas.toDataURL(type,q) : result.then(()=>canvas.toDataURL(type,q));
       },
     };
     return;
@@ -145,10 +150,12 @@ async function boot() {
     }
     menu(paused && t >= petArrival);
     if (displayed !== t) {
-      const id = renderFrame(ctx, t);
+      const plate = match?.preview(t);
+      if(plate===null){ requestAnimationFrame(loop);return; }
+      const id = renderFrame(ctx, t,plate);
       timeEl.textContent = t.toFixed(2);
       fill.style.width = `${(t / END) * 100}%`;
-      sceneEl.textContent = id;
+      sceneEl.textContent = plate ? id+' · Match W19' : id;
       displayed = t;
       if(paused&&!priming&&t<227.71){priming=true;requestAnimationFrame(primeMachinery);}
     }

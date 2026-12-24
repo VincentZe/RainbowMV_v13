@@ -1,0 +1,5 @@
+{
+  "vortex":  {"first": 4050, "last": 4268, "hero": 4136, "source": "reactor", "preview": [4035,4284]},
+  "factory": {"first": 5281, "last": 5323, "hero": 5294, "source": "beam", "preview": [5260,5343]},
+  "lens":    {"first": 5635, "last": 5658, "hero": 5639, "source": "optics", "preview": [5602,5676]}
+}

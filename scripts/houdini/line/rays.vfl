@@ -1,0 +1,92 @@
+// Hard-edged ejection. Each strip touches the silhouette at the far
+// end. Its section opens in object space too as the ink is diffracted.
+float dt=@Frame-f@onset;
+int word=int(f@word);
+int ray=int(f@ray);
+float gain=chf("../CTRL/power");
+float shine=chf("../CTRL/glint");
+float drive=chf("../CTRL/length");
+float aperture=chf("../CTRL/bars");
+float alpha=point(1,sprintf("opacity%d",word),frame);
+float s=v@local.x;
+float crossband=2.*v@local.y-1.;
+float strength=f@energy;
+float mid=1.-smooth(.34,6.3,dt);
+float spark=smooth(-1.88,.05,dt)*(1.-smooth(.14,3.65,dt));
+float push=smooth(-1.63,.04,dt);
+float tail=smooth(1.32,6.04,dt);
+float amp=strength*smooth(-1.44,.17,dt)*mid*alpha;
+float q=lerp(tail,1.,s);
+int role=int(f@kind);
+if(amp<.009||gain<.001||alpha<.03||(role==2&&shine<.002)){
+    removepoint(0,@ptnum);
+}else{
+    vector uvw=v@site;
+    vector p=projectInk(uvw,word,frame);
+    vector away=p-source;
+    float depth=front(uvw.x,word,alpha)-.078;
+    vector radial=normalize(away);
+    vector tangent=set(-radial.y,radial.x,0.);
+    vector color=ink(uvw.x);
+    float power=pow(amp,.53);
+    vector seed=v@dice;
+    float id=f@onset+uvw.x;
+    float size=0.;
+    float z=depth;
+    vector pos=0.;
+    vector hue=color;
+    if(role==0||role==1){
+        int major=role==0;
+        float signum=ray%2==0?1.:-1.;
+        float angle=f@angle;
+        float dispersion=major?0.:signum*(.029+.094*pow(seed.x,2.));
+        vector path=normalize(radial+tangent*(dispersion+angle));
+        vector orth=set(-path.y,path.x,0.);
+        float reachX=((path.x<0.?-105.:2025.)-p.x)/(path.x+.00001);
+        float reachY=((path.y<0.?-99.:1179.)-p.y)/(path.y+.00001);
+        float outside=min(abs(reachX),abs(reachY));
+        float range=(116.+678.*pow(strength,1.42))*(.89+.45*kick);
+        range=max(range,outside*1.14*smooth(.49,.87,strength))*drive;
+        range*=major?1.:.26+.58*seed.z;
+        float d=q*range*push;
+        z=depth/(1.+d/max(145.,length(away)));
+        if(major){
+            float root=1.98+3.*strength;
+            float growth=(.065+.092*strength)*max(.72,rand(id)+.32);
+            size=(root+d*growth)*(.18+.82*power)*aperture;
+            float edge=abs(crossband);
+            float white=1.-smooth(.28,.74,edge);
+            float bright=1.-smooth(.86,1.,edge);
+            float crest=exp(-54.*(q-.52*dt)*(q-.52*dt));
+            hue=lerp(color*(.45+.77*bright),ice+color*(.47+crest),white*.88);
+            hue*=.76+.55*exp(-4.*q)+.88*power;
+            hue*=1.-.53*smooth(.52,1.,s);
+        }else{
+            size=(.47+1.46*seed.y+d*.0056*pow(seed.x,3.))*power*aperture;
+            hue=lerp(color,ice,.46*seed.z)*(.87+1.71*seed.y);
+            z*=.985;
+        }
+        // Cut the tip on a bias as it clears the gate.
+        float bevel=smooth(.84,1.,s)*(1.-smooth(outside-64.,outside+61.,range*push));
+        size*=1.-bevel*.98;
+        pos=p+path*d+orth*crossband*size*.5;
+    }else{
+        // Camera-side spikes stay thin even when the beam is almost edge-on.
+        int axis=ray/2;
+        float direction=ray%2==0?1.:-1.;
+        float a=axis*.785398-.034-roll;
+        vector dir=set(cos(a),sin(a),0.);
+        vector perp=set(-sin(a),cos(a),0.);
+        float lengths[]=array(179.,53.,76.,52.);
+        float r=s*s;
+        float r0=lengths[axis]*r*strength*spark*shine;
+        size=(1.5+14.*exp(-r*22.))*(1.-r)*spark*strength;
+        pos=p+dir*r0*direction+perp*crossband*size;
+        hue=lerp(color,ice,exp(-2.75*r))*(1.43+5.82*exp(-7.*r));
+        power=spark*strength*shine;
+        z=depth*.763;
+    }
+    @Cd=hue*gain*power;
+    @P=spaceP(pos,z,focal,roll);
+    v@N={0,0,1};
+}

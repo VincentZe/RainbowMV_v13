@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { black, copper, machining, nickel, node, oxide, steel } from '../machining';
+import { black, copper, machining, nickel, node, oxide, steel } from '../studio/machining';
 import { ramp, silk } from '../sugar/design';
 import { ice, gold } from './package';
 import { slot, travel, vents } from './tray';
@@ -99,7 +99,10 @@ function rows(room:T.Group,clock:{value:number}){
         vec2 cell=v*vec2(1.,23.);float i=floor(cell.y),j=floor(-p.y/12.38+.6);
         vec2 f=vec2(v.x,fract(cell.y));
         float seed=fract(sin(23.*i+14.2*j+sign(p.x))*562.1);
-        float phase=clock-216.08-.156*abs(j)-.017*abs(i-11.);
+        float phase=clock-215.27-.066*min(abs(j),12.)-.012*abs(i-11.);
+        float delay=clamp(j+3.,0.,11.)*.024;
+        float strike=exp(-abs(clock-217.639-delay-(p.x>0.?.195:0.))*15.)
+          +exp(-abs(clock-218.035-delay)*13.)+exp(-abs(clock-218.633-delay)*11.);
         float on=smoothstep(0.,.21,phase);
         float band=1.-smoothstep(.34,.46,abs(f.y-.5));
         vec3 base=texture2D(face,vec2(f.x,(f.y-.5)*1.24+.5)).rgb;
@@ -109,22 +112,26 @@ function rows(room:T.Group,clock:{value:number}){
         float lamps=step(.21,dx)*step(dx,.462)*exp(-dot(q,q)*72.);
         vec3 diode=seed>.79?vec3(1.,.28,.041):vec3(.04,.74,.98);
         float twinkle=step(.24,fract(seed*71.+floor(clock*6.)*.62));
-        col+=on*lamps*diode*(.35+twinkle*2.);
-        col+=on*exp(-abs(dx-.479)*131.-abs(f.y-.51)*3.)*diode*.64;
+        col+=on*lamps*diode*(.35+twinkle*2.+strike*4.);
+        col+=on*exp(-abs(dx-.479)*131.-abs(f.y-.51)*3.)*diode*(.64+strike);
         col+=vec3(.02,.39,.72)*exp(-abs(phase-.23)*9.8)*(.044+lamps+exp(-abs(dx-.41)*35.));
         float fog=1.-exp(-.000064*dot(p-cameraPosition,p-cameraPosition));
-        vec3 mist=vec3(.005,.013,.035)+vec3(.018,.055,.098)*smoothstep(100.,520.,p.y);
+        vec3 mist=vec3(.002,.004,.009)*(1.-smoothstep(100.,500.,p.y));
         gl_FragColor=vec4(mix(col,mist,fog),1.);
         #include <colorspace_fragment>
       }`});
   const geometry=new T.PlaneGeometry(10.16,slot*23);
-  for(const s of sides)for(let j=-12;j<=10;j++){
+  for(const s of sides)for(let j=-45;j<=5;j++){
     if(j===-1&&s===1)continue; // the turntable fills this bay
     const rack=node(room),m=machining(rack);
     rack.rotation.z=-s*Math.PI/2;
     rack.position.set(s*19.72,travel-(j+1)*pitch,0);
     const screen=new T.Mesh(geometry,facade);screen.rotation.x=Math.PI/2;screen.position.set(0,-7.122,.479);rack.add(screen);
     m.block(0,0,.482,11.97,14.22,36.92,black);
+    if(j< -12){
+      for(const a of sides)m.block(5.54*a,-7.32,.48,.803,.574,36.98,oxide);
+      m.finish();continue;
+    }
     for(const a of sides){
       m.block(5.54*a,-7.32,.48,.803,.574,36.98,oxide);
       m.block(5.89*a,-7.647,.48,.054,.143,36.966,steel);
@@ -140,6 +147,45 @@ function rows(room:T.Group,clock:{value:number}){
     }
     m.finish();
   }
+}
+// Parallel rows terminate on the same cross aisle. Leave a full apron
+// between their end caps and the cella threshold at y=-128.
+function crossAisle(room:T.Group){
+  const m=machining(room);
+  for(const side of sides)for(let lane=0;lane<4;lane++){
+    const x=side*(19.72+lane*34.4);
+    if(lane){
+      m.block(x,53,.48,14.22,236,36.92,black);
+      for(let j=0;j<19;j++){
+        const y=travel+(j-6)*pitch;
+        for(const d of sides){
+          m.block(x+7.16*d,y,.48,.18,11.92,36.38,oxide);
+          m.block(x+7.32*d,y-5.67,.48,.14,.44,36.92,steel);
+          for(let k=-5;k<=5;k++)m.block(x+7.39*d,y-4.82,k*3.08,.1,.17,1.02,
+            (k+j)%4?'#2684ad':'#ec8c51',0,true);
+        }
+      }
+    }
+    const end=travel-6.5*pitch;
+    m.block(x,end,.48,14.39,.44,36.97,oxide);
+    for(const d of sides){
+      m.block(x+d*6.68,end-.26,.48,.31,.37,36.93,steel);
+      m.block(x+d*6.22,end-.34,.48,.087,.18,34.91,'#42769a',0,true);
+    }
+    for(let k=-2;k<=2;k++){
+      m.block(x,end-.3,k*6.98,11.84,.23,6.74,black);
+      for(let n=0;n<6;n++)m.block(x,end-.47,k*6.98+2.42-n*.31,9.88,.13,.089,graphite);
+      m.block(x-4.68,end-.49,k*6.98-1.65,1.16,.12,.145,k?'#2e88a9':copper,0,true);
+    }
+    const aisle=x-17.2*side;
+    for(let j=0;j<16;j++)m.block(aisle,travel+(j-6)*pitch,20.48,1.23,10.68,.15,ice,0,true);
+    for(const d of sides)m.block(aisle+d*7.33,-11,-18.122,.09,149,.05,'#4794ab',0,true);
+    for(let n=0;n<9;n++)m.block(x-17*side,-74-n*6,-18.112,.13,2.5,.05,'#577c93',0,true);
+  }
+  for(const side of sides)m.block(side*78,20,-18.46,95,296,.59,graphite);
+  m.block(0,-70,23.7,247,2.4,1.12,oxide);
+  for(let k=-7;k<=7;k++)m.block(k*15,-70,23,12.68,.33,.25,ice,0,true);
+  m.finish();
 }
 const graphite='#38435b';
 function aisle(room:T.Group,clock:{value:number}){
@@ -164,38 +210,15 @@ function aisle(room:T.Group,clock:{value:number}){
         vec3 stone=vec3(.00243,.00478,.00914)+.064*seam;
         stone+=edge*(1.-smoothstep(.07,.12,abs(x-9.857)));
         col=mix(stone,col,join);
-        col=mix(col,vec3(.023,.068,.133),smoothstep(125.,535.,p.y));
+        col=mix(col,vec3(.0002,.0006,.001),smoothstep(110.,480.,p.y));
         gl_FragColor=vec4(col*mix(.52,1.,smoothstep(215.34,216.3,clock)),1.);
         #include <colorspace_fragment>
       }`}));
   floor.position.set(0,248,-18.164);room.add(floor);
   const ceiling=node(room),m=machining(ceiling);
-  // At the vanishing point the visible detail is below a pixel. Continue
-  // just the rails and lamps to the fog horizon, with no head wall.
-  const far=new T.ShaderMaterial({
-    side:T.DoubleSide,
-    vertexShader:`varying vec3 p;void main(){vec4 w=modelMatrix*vec4(position,1.);p=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
-    fragmentShader:`varying vec3 p;
-      void main(){
-        float x=abs(p.x),z=p.z;
-        float fade=smoothstep(142.,530.,p.y);
-        float pulse=.5+.5*cos((p.y-15.4)*.5075);
-        float lamps=exp(-abs(x-3.54)*2.3)+.28*exp(-abs(x-10.83)*4.);
-        float led=(.18+.82*pulse)*pow(.5+.5*cos((z-.47)*4.08),4.);
-        vec3 col=vec3(.005,.013,.035);
-        col+=vec3(.21,.42,.63)*(z>20.?lamps:.055*led)*(1.-fade);
-        gl_FragColor=vec4(mix(col,vec3(.023,.068,.133),fade),1.);
-        #include <colorspace_fragment>
-      }`});
-  for(const s of sides){
-    const bank=new T.Mesh(new T.PlaneGeometry(440,41),far);
-    bank.rotation.set(Math.PI/2,0,Math.PI/2,'ZXY');
-    bank.position.set(s*12.53,377,1.9);room.add(bank);
-  }
-  const roof=new T.Mesh(new T.PlaneGeometry(26,440),far);
-  roof.position.set(0,386,21.4);room.add(roof);
-  const haze=new T.Mesh(new T.PlaneGeometry(26,41),new T.MeshBasicMaterial({color:new T.Color(.023,.068,.133),fog:false}));
-  haze.rotation.x=Math.PI/2;haze.position.set(0,596,1.9);room.add(haze);
+  // The last real bay fades into a black light trap.
+  const haze=new T.Mesh(new T.PlaneGeometry(82,65),new T.MeshBasicMaterial({color:0x010205,fog:false}));
+  haze.rotation.x=Math.PI/2;haze.position.set(0,569,1.9);room.add(haze);
   // A receiving cradle in the one vacant bay, behind the swept volume
   // of the turning rack. The side guides line up with the slide below.
   m.block(27.8,travel,.48,.66,pitch,36.89,black);
@@ -207,15 +230,15 @@ function aisle(room:T.Group,clock:{value:number}){
       m.block(27.12,travel+sign*1.99,.48+i*3.16,.085,2.99,.093,i%4?steel:copper);
     }
   }
-  m.block(0,20,25.17,61,296,1.26,black);
+  m.block(0,220,25.17,248,696,1.26,black);
   for(const s of sides){
     m.block(s*10.83,20,20.18,1.24,296,2.8,oxide);
     m.block(s*10.83,20,18.712,.261,296,.08,'#8092ce',0,true);
     for(let i=0;i<6;i++)m.rod((4.83+i*.683)*s,20,22.72,.26,296,i===2?copper:steel,'y');
     m.block(3.537*s,20,21.69,1.06,296,.83,steel);
-    for(let i=-12;i<=10;i++){
+    for(let i=-45;i<=10;i++){
       const y=travel-(i+1)*pitch;
-      m.block(3.537*s,y,21.23,.68,11.64,.148,ice,0,true);
+      m.block(3.537*s,y,21.23,.68,11.64,.148,i< -12?new T.Color(ice).multiplyScalar(Math.exp((i+12)*.119)).getStyle():ice,0,true);
       m.block(8.9*s,y,23.69,11.26,.365,1.5,steel);
       m.block(12*s,y,21.46,2.3,.65,5.9,oxide);
     }
@@ -229,7 +252,7 @@ function aisle(room:T.Group,clock:{value:number}){
 export function hall(world:T.Group,carriage:T.Group){
   const room=node(world),clock={value:0};
   const stack=cabinet(carriage);
-  rows(room,clock);aisle(room,clock);
+  rows(room,clock);aisle(room,clock);crossAisle(room);
   return (t:number)=>{
     stack(t);
     // Turn in the aisle first. The far corners must clear the neighbouring

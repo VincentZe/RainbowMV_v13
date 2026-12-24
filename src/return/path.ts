@@ -1,8 +1,9 @@
+import { arcPrint } from '../core/registration';
 import { ramp } from '../sugar/design';
 
 // Coordinates of the sixth ink on the 8 x 4.5 platen. The paper is XY,
 // with +Z facing the lens. Its inner rainbow is centred on the reel room.
-export const unitX=1.48/240, unitY=1.29/240, arcY=-217*unitY;
+export const unitX=1.48/240, unitY=1.29/240, arcY=-arcPrint.y*unitY;
 const apex=arcY+122*unitY;
 export const dock=-21.3, inspectionStart=118.39, transfer=122.12, clearPaper=122.9, bridge=127.732;
 // Keep the same feed velocity through the change from flat to cut stock.

@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FACTORY · 光条试帧</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./review.css">
+<style>
+  body{width:min(95vw,max(790px,calc((100dvh - 303px)*16/9)),1600px)}
+  header{height:70px}
+  main{display:block}
+  #still{position:relative;aspect-ratio:16/9;background:#060709;overflow:hidden;border-radius:6px}
+  #still img{display:block;width:100%;height:100%;cursor:zoom-in;object-fit:contain}
+  #still.zoom img{transform:scale(1.6);transform-origin:50% 76%;cursor:zoom-out}
+  #actions{display:flex;gap:12px;align-items:center;margin:13px 0}
+  #modes{margin:0 auto 0 0;background:#212329}
+  #modes button{padding:5px 18px;height:31px}
+  #modes [aria-pressed=true]{background:var(--mint);color:#0b2720}
+  #detail{color:var(--dim);padding:5px 8px}
+  #detail[aria-pressed=true]{color:var(--mint)}
+  output{font:14px Consolas,monospace;color:#ced1d8}
+  #picks{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+  .card img{height:clamp(54px,calc((100dvh - 420px)*.18),123px);object-position:50% 79%}
+  .card div{padding:6px 11px}
+  footer{margin:12px 0 16px;font:12px/1.6 "Segoe UI","Microsoft YaHei UI",sans-serif;color:var(--dim);display:flex;justify-content:space-between}
+  footer a{color:var(--mint)}
+  @media(max-width:950px){#modes button{padding-inline:10px}.card small{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <svg width="36" height="32" viewBox="0 0 36 32" aria-hidden="true" fill="none" stroke-linecap="round">
+    <path stroke="#f47563" stroke-width="2.8" d="M2 27 17 17"/><path stroke="#ffcc65" stroke-width="2.8" d="m10 29 7-12"/>
+    <path stroke="#61eac3" stroke-width="2.8" d="m20 29-2-12"/><path stroke="#849aff" stroke-width="2.8" d="M33 27 18 17"/>
+    <path fill="white" d="m18 0 1.6 12.7L32 15l-12.4 1.5L18 26l-1.6-9.5L4 15l12.4-2.3z"/>
+  </svg>
+  <h1>FACTORY</h1><span class="tag">光条试帧</span>
+  <nav><a href="./?shot=factory">返回三段试片</a><a id="file" download>下载原图 ↓</a></nav>
+</header>
+<main>
+  <div id="still"><img id="hero" alt="FACTORY 字边光条效果" draggable="false"></div>
+  <div id="actions">
+    <div id="modes" aria-label="效果">
+      <button data-style="base">原试片</button>
+      <button data-style="study">白色星芒</button>
+      <button data-style="edge">彩色光条</button>
+    </div>
+    <button id="detail" aria-pressed="false">放大字面</button><output id="readout"></output>
+  </div>
+  <div id="picks" aria-label="选择时间"></div>
+  <footer><span>← → 切帧　　1 / 2 / 3 切换效果　　按住空格看原试片</span><span>1920 × 1080　·　30 FPS</span></footer>
+</main>
+<script type="module">
+ const frames=[5290,5294,5301,5308,5312],names=['暖色起光','冷暖交错','蓝光折出','强拍齐亮','余光回落'];
+ const styles=['base','study','edge'],params=new URLSearchParams(location.search);
+ const root='/out/cycles/houdini/',pad=f=>String(f).padStart(5,'0');
+ const url=(style,f)=>root+(style==='base'?'frames/':'test/prism/'+style+'/')+pad(f)+'.png';
+ const $=s=>document.getElementById(s);
+ let index=frames.indexOf(Number(params.get('f'))),look=params.get('look'),peek=false;
+ if(index<0)index=2;
+ if(!styles.includes(look))look='edge';
+ function render(){
+   const f=frames[index],mode=peek?'base':look;
+   $('readout').textContent=(f/30).toFixed(3)+' s　F'+f;
+   $('hero').src=url(mode,f);
+   $('file').href=url(mode,f);$('file').download='FACTORY-'+mode+'-'+pad(f)+'.png';
+   document.querySelectorAll('[data-style]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.style===mode)));
+   document.querySelectorAll('.card').forEach((b,i)=>b.setAttribute('aria-current',String(i===index)));
+   if(!peek)history.replaceState({},'',location.pathname+'?f='+f+'&look='+look);
+   for(const s of styles)if(s!==mode){const img=new Image();img.src=url(s,f)}
+ }
+ for(const [i,f] of frames.entries()){
+   const b=document.createElement('button');
+   b.className='card';
+   b.innerHTML='<img alt="" src="'+url('edge',f)+'"><div><strong>'+names[i]+'</strong><small>'+(f/30).toFixed(2)+' s</small></div>';
+   b.onclick=()=>{index=i;render()};
+   $('picks').append(b);
+ }
+ document.querySelectorAll('[data-style]').forEach(b=>b.onclick=()=>{look=b.dataset.style;render()});
+ $('hero').onclick=$('detail').onclick=()=>{
+   const zoom=$('still').classList.toggle('zoom');
+   $('detail').setAttribute('aria-pressed',String(zoom));$('detail').textContent=zoom?'看全画面':'放大字面';
+ };
+ window.addEventListener('keydown',e=>{
+   if(e.altKey||e.ctrlKey||e.metaKey)return;
+   if(e.code==='Space'){e.preventDefault();if(e.repeat)return;peek=true}
+   else if(e.code==='ArrowLeft'||e.code==='ArrowRight')index=(index+frames.length+(e.code==='ArrowLeft'?-1:1))%frames.length;
+   else if(['1','2','3'].includes(e.key))look=styles[Number(e.key)-1];
+   else return;
+   e.preventDefault();render();
+ });
+ function release(){if(peek){peek=false;render()}}
+ window.addEventListener('keyup',e=>{if(e.code==='Space')release()});
+ window.addEventListener('blur',release);
+ render();
+</script>
+</body>
+</html>

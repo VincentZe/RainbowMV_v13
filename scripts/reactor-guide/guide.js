@@ -8,7 +8,7 @@ import { flightRenderer } from '../../src/starFlight';
 import { A } from '../../src/data';
 import { pigment } from '../../src/colourLoss';
 import { W, H } from '../../src/util';
-import { U } from '../../src/scenes3';
+import { U } from '../../src/scenes/scenes3';
 import { releases } from '../../src/reactor/hatch';
 
 // Clearance guides only. Keep the two camera passages open; no animated props.

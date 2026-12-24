@@ -1,0 +1,146 @@
+// The colour texture uses twelve windings. Invert its phase so a particle
+// born on a given coloured ridge remains on that ridge as the funnel turns.
+float spin=point(1,"spin",row);
+float beat=point(1,"beat",row);
+float bore=point(1,"bore",row);
+float dip=point(1,"dip",row);
+float lift=chf("../CTRL/lift");
+float curl=chf("../CTRL/curl");
+float speed=chf("../CTRL/draw");
+float clock=t-137.;
+float cycle=6.2831853;
+float hot=smooth(135.,136.24,t)*(1.-smooth(140.81,142.16,t));
+float open=smooth(136.37,137.6,t);
+float surge=.36+.31*beat+.65*pulse((t-137.33)/.31)+.84*pulse((t-139.35)/.67);
+int lane=id%12;
+int bunch=id/12;
+float u=.22;
+float arc=s;
+float ph=.92*lane+1.69*bunch;
+float h=0.;
+float offset=0.;
+float gleam=0.;
+float minrad=.46+5.59*bore;
+float maxrad=6.22-.39*dip;
+vector turbulence=0.;
+if(k==0){
+    // Fine hairlines and larger pulses run continuously down the surface.
+    u=.013+arc*.98;
+    float q=frac(3.3*u+clock*(.96+a.x*.54)+a.z);
+    gleam=pow(.5+.5*cos(cycle*q),11.);
+    h=.054+.049*beat+.07*gleam;
+    offset=(bunch%2==0?.118:.886)+.124*(a.y-.5)+.022*sin(ph+u*24.+clock*2.);
+    W=(.009+.024*pow(b.z,2.))*(.85+1.5*gleam);
+    A=(.23+.43*a.z+1.08*gleam)*sin(3.14159*u);
+}else if(k==1){
+    // A coherent curl lifts groups of fibres off the liquid and reunites
+    // their ends with the flow. Related filaments share an envelope.
+    int bundle=bunch/6;
+    float st=lane*1.337+bundle*2.578;
+    float progress=frac(.32*lane+.171*bundle+(spin-4.)*(1.02+.091*bundle)*speed);
+    float centre=1.067-progress*1.11;
+    float len=.096+.12*rand(st)+.028*b.z;
+    float win=pow(max(0.,sin(3.141593*s)),1.32);
+    float ishero=float(bundle==1||bundle==4);
+    float bend=.5+.5*sin(st+clock*2.3);
+    u=centre+(s-.5)*len+.013*(a.x-.5);
+    offset=.146+.064*(bunch%6)+.075*(b.z-.5)+.13*sin(st+9.*s+1.3*clock)*win;
+    offset+=win*(.12+.69*ishero)*sin(s*4.1+clock+st);
+    float plume=(.28+1.9*ishero+.67*bend)*(1.+.38*sin(2.4*clock+st));
+    h=.057+win*plume*(.5+.59*surge)*(.32+.68*open)*(1.+.134*(bunch%6));
+    gleam=pulse((s-.47-.37*sin(clock*6.+st))/.115);
+    W=(.011+.028*a.y+.012*ishero)*(.36+.92*win);
+    A=(.18+.67*win)*(.35+a.z+.35*gleam)*smooth(.04,.28,progress)*(1.-smooth(.77,.96,progress));
+    turbulence=curlnoise(set(u*3.6,4.1*st+.32*b.x,clock*.71))*.137*win;
+}else if(k==2||k==3){
+    // Ballistic beads exchange tangential velocity for downward pull.
+    int cluster=bunch/13;
+    float st=1.77*lane+cluster*5.69;
+    float life=.32+.61*rand(st+.61);
+    float elapsed=frac(clock/life+rand(st)+.15*a.y);
+    float x=clamp(elapsed+(s-1.)*(k==2?.021:.062),0.,1.);
+    float near=.29+.64*rand(st-1.);
+    float launch=x*(1.-x)*4.;
+    float speedup=.19+.26*rand(st+4.);
+    u=near-speedup*x*x+.047*(a.z-.5)+.087*x*(a.x-.5);
+    offset=.15+.044*sin(4.*t+st)+.11*(b.y-.5);
+    offset+=(.91*x*rand(st+5)+.57*x*x)*(b.z-.36);
+    float high=.37+2.32*pow(rand(st*7.),3.)+.94*b.x;
+    h=.06+launch*high*(.44+.56*open)*(.49+.5*surge)*(.58+.55*a.x);
+    gleam=pow(.5+.5*sin(t*16.+ph),4.);
+    W=k==2?.009+.039*pow(a.x,4.):.014+.032*b.z;
+    W*=.34+.71*s;
+    A=launch*(.58+.72*gleam)*(.31+.77*s)*(.46+.81*b.y);
+    turbulence=curlnoise(set(.44*clock+st+2.*a.z,x*.55,1.0+b.z))*.115*launch;
+}else if(k==5){
+    // A sheet of colour rolls off each seam. Its cross section flips and
+    // curls back onto the same moving isochrome. The two selvedges are
+    // concentrated caustics, with an almost clear membrane between them.
+    lane=id/25;
+    float w=(id%25)/24.;
+    float edge=w*2.-1.;
+    float z=rand(lane*3.13+.27);
+    float st=lane*2.79+clock*2.34;
+    float arrival=frac((spin-4.)*speed*(1.02+.07*z)+lane*.381966);
+    float mid=1.15-1.34*arrival;
+    float arch=pow(max(0.,sin(3.14159*s)),1.7);
+    float angle=st+5.78*s+edge*1.47;
+    float width=chf("../CTRL/fold")*(.48+.44*sin(3.14159*s))*(1.-.68*bore);
+    float twist=sin(st+6.1*s);
+    ph=2.13*lane;
+    u=mid+(s-.5)*(.31+.16*z)+width*edge*.047*twist;
+    offset=.5+width*edge*(.44+.15*cos(angle))+.24*curl*sin(6.24*s+ph+clock*2.)*arch;
+    h=.035+arch*(.49+1.29*z)*(.31+.69*open)*(.57+.6*surge);
+    h+=arch*width*(.57*sin(angle)+.23*edge*twist);
+    gleam=pow(abs(edge),12.)*(.34+.61*pow(.5+.5*cos(29.*s+clock*9.+st),3.));
+    W=width*(.023+.012*s+.021*abs(edge))*(.74+.32*twist);
+    A=(.13+.17*smooth(.39,1.,abs(edge))+.71*gleam)*pow(arch,.64);
+    A*=smooth(.02,.25,arrival)*(1.-smooth(.71,.94,arrival));
+    A*=smooth(136.1,137.33,t)*(1.-smooth(139.85,140.97,t));
+}else{
+    // Remnant liquid stretches towards the six descending block streams.
+    float flow=frac(.21*bunch+.1*lane+clock*(.52+.07*a.y)*speed);
+    float f=clamp(flow+(s-.5)*(.15+.15*b.x),0.,1.);
+    float j=lane%6;
+    float angle=(j/6.-spin)*cycle-3.63*f+.052*(b.y-.5)+.047*sin(ph+4.*f+clock*4.);
+    float radius=lerp(10.56,.37,pow(f,1.67))+.12*sin(13.*f+3.*t+j);
+    radius+=curl*(.073+.64*pow(1.-f,2.))*sin(6.*f+2.*clock+ph);
+    float ht=5.25-9.85*pow(f,1.12);
+    @P=set(sin(angle)*radius,ht+.19*(a.z-.4),cos(angle)*radius);
+    W=(.012+.045*b.z)*(.41+.66*sin(s*3.14));
+    A=smooth(.09,.19,f)*(1.-smooth(.76,.98,f))*sin(3.14159*s);
+    A*=smooth(140.47,141.23,t-.038*j)*(1.-smooth(141.73,142.242,t));
+    A*=1.-smooth(smooth(140.48,141.82,t-j*.035)-.15,smooth(140.48,141.82,t-j*.035),f);
+    A*=.91;
+    col=lerp(dye(int(j)),{1.,1.,.95},.19);
+}
+if(k!=4){
+    float v=sat(u);
+    float l=(lane+offset)/12.-spin-.685*pow(1.-v,1.52);
+    float angle=cycle*l;
+    for(int iteration=0;iteration<7;iteration++){
+        angle=cycle*(l-.012*sin(angle*5.+t*2.+v*4.));
+    }
+    float amp=sin(3.14159*v)*(1.-bore*.79)*(1.-dip*smooth(.51,.9,v));
+    float radius=lerp(minrad,maxrad,v)+amp*.105*sin(angle*6.-t*3.+v*11.);
+    float y=lerp(lerp(-2.92,4.8,bore),5.71,pow(v,.42));
+    y+=amp*(.19*sin(6.*angle+t*4.-v*12.)+.157*sin(19.*v-t*8.)+beat*.31);
+    float lower=smooth(.05,.31,v);
+    h*=lift*lower*(1.-.78*bore);
+    // Inertia pulls the tip of an airborne wisp across the underlying paint.
+    float radiusW=radius*1.77666667-.13*h;
+    angle+=.068*h*(1.+.27*sin(ph+clock*3.));
+    @P=set(sin(angle)*radiusW,y+h-2.39*dip,cos(angle)*radiusW)+curl*turbulence;
+    float glint=sat(.076+.49*pow(gleam,1.6)+.21*pow(.5+.5*cos(angle+clock),7.));
+    if(k==2||k==3)glint+=.13;
+    if(k==5)glint=gleam*.69;
+    col=lerp(dye(lane),set(1.,.99,.88),glint);
+    A*=hot*(.26+.74*lower)*smooth(.002,.095,v)*(1.-smooth(.93,.996,v));
+    A*=(.72+.29*beat)*(1.-.4*bore);
+}
+// Desaturate in the geometry too, so the viewport and the caches agree.
+int channel=lane%6;
+float drain=channel>=4?1.:(channel==3?smooth(139.374,140.694,t):0.);
+@Cd=lerp(col,vector(dot(col,set(.268,.629,.103))),drain);
+f@width=max(.00001,W*weight);
+f@Alpha=max(0.,gain*A);

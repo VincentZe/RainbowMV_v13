@@ -1,10 +1,12 @@
 // Sung type is part of the sets. Both playback and export use this compositor.
 import { W, H, hash2, smooth } from './util';
-import { bookStart, snap } from './elasticRainbow';
-import { sceneAt } from './scenes';
-import { cloudCity, tale } from './storybook';
+import { bookStart, snap } from './scenes/elasticRainbow';
+import { sceneAt } from './scenes/scenes';
+import { cloudCity, tale } from './scenes/storybook';
 import { paperCity } from './paperCity';
-import { drawEdit } from './motion';
+import type { Plate } from './effects/matchPlates';
+import { drawPlate } from './effects/matchFx';
+import { drawEdit } from './core/motion';
 import { gradePrint } from './colourLoss';
 import type { Ctx } from './draw';
 
@@ -35,12 +37,13 @@ export function initPost() {
   v.fillStyle = gr; v.fillRect(0, 0, W, H);
 }
 
-export function renderFrame(ctx: Ctx, t: number) {
+export function renderFrame(ctx: Ctx, t: number, plate?: Plate) {
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   const scene = sceneAt(t);
-  drawEdit(ctx, scene, t);
+  if (plate) drawPlate(ctx, plate);
+  else drawEdit(ctx, scene, t);
   gradePrint(ctx,t);
   const paper = scene.draw === tale || scene.draw === cloudCity || scene.draw === paperCity || scene.id === 'pop-up';
   // post
@@ -58,7 +61,12 @@ export function renderFrame(ctx: Ctx, t: number) {
   const pat = ctx.createPattern(tile, 'repeat')!;
   pat.setTransform(new DOMMatrix().translate(Math.floor(hash2(f, 1) * 256), Math.floor(hash2(f, 2) * 256)));
   ctx.globalCompositeOperation = 'overlay';
-  ctx.globalAlpha = 0.055*finish;
+  const story=Math.max(
+    smooth((t-21.9)/1.5)*(1-smooth((t-35.94)/.39)),
+    smooth((t-62.7)/1.85)*(1-smooth((t-72.25)/.72)),
+    smooth((t-219.67)/1.73)
+  );
+  ctx.globalAlpha = 0.055*finish*(1-story);
   ctx.fillStyle = pat; ctx.fillRect(0, 0, W, H);
   ctx.restore();
   return scene.id;

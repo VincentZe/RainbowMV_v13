@@ -1,0 +1,42 @@
+// Incoming spectral sheet folds over the lower edge of the cases.
+int kind=int(f@kind);
+float lane=f@lane;
+vector random=v@dice;
+float s=v@local.x;
+float w=f@offset+v@local.y*f@span;
+float channel=(lane+w)/6.;
+float x=channel*2.-1.;
+float z=9.6-27.*(1.-s)-104.*pow(1.-s,5.);
+float life=1.;
+float width=chf("../CTRL/ribbon");
+if(kind!=0){
+    float a=frac(random.x+flow*(.031+.012*random.z));
+    life=smooth(.02,.15,a)*(1.-smooth(.86,1.,a));
+    z=-33.+49.*a-(1.-s)*(kind==1?2.+12.*random.z:.45+4.7*random.z);
+}
+float twist=1.-smooth(5256.,5285.,f);
+float phi=-.24*flow-.206*z+lane*.37;
+float curtain=smooth(5272.,5279.,f)*(1.-smooth(5334.,5337.,f));
+float approach=1.-smooth(5280.,5286.,f);
+float around=smooth(-7.6-10.*approach,-1.82-9.*approach,z);
+float forward=smooth(-1.53,8.5,z);
+float radius=width*lerp(5.88,3.33,twist);
+float xp=radius*x*(1.+.19*forward);
+float yp=-1.97+.24*sin(x*3.+.54*flow+.28*z)-.67*x*x;
+yp=lerp(yp,-3.66-.30*pow(x,2.)-.31*forward-.38*approach,curtain*around);
+float spiral=(lane+.5)*tau/6.+phi;
+xp=lerp(xp,1.25*cos(spiral)+1.54*(w-.5)+.55*sin(phi*.81),twist);
+yp+=twist*(.91*sin(spiral)+.49*cos(phi*.37));
+yp+=.023*sin(x*34.+z*.67-flow*.91);
+float ripple=pow(.5+.5*cos(flow*1.94-z*1.37+lane*.7),4.);
+if(kind>0)yp+=.032+random.y*(kind==1?.036:.214);
+vector c=dye((lane+.5)/6.);
+float gain=.68+.52*pow(.5+.5*cos(flow*.74-z*.71+random.y*8.),4.);
+if(kind==0){
+    c*=f@tone*(gain+.45*ripple+.18*hit)*(.89-.34*curtain);
+    c+=white*(.036*pow(f@tone,2.)*ripple+.76*smooth(23.,108.,-z));
+}else{
+    c=lerp(c,white,pow(s,1.7)*(.12+.75*random.z))*(.67+2.7*life*s*s);
+}
+@P=set(xp,yp,z);
+@Cd=c;

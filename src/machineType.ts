@@ -36,7 +36,7 @@ function plateTexture(stain:boolean) {
 function build() {
   const gl=flightRenderer(), world=new T.Scene(), camera=new T.PerspectiveCamera(2*Math.atan(540/2120)*180/pi,W/H,1,4800);
   const room=new RoomEnvironment(), filter=new T.PMREMGenerator(gl);
-  world.environment=filter.fromScene(room,.025).texture; world.environmentIntensity=1.45;
+  world.environment=filter.fromScene(room,.025).texture; world.environmentIntensity=1.84;
   room.dispose();filter.dispose();
   const key=new T.DirectionalLight(0xfff0c9,2.25), rim=new T.DirectionalLight(0x65dcff,3.15);
   key.position.set(-.7,1,1);rim.position.set(1,.25,-.34);world.add(key,rim);
@@ -142,7 +142,7 @@ function build() {
     }
     teeth.rotation.z=-t*.79-1.4*seat-push*2;iris.rotation.z=4.5*t+push*4;
     key.position.x=-.95+1.8*smooth((age-.09)/1.09);
-    key.intensity=2.15+2.5*Math.exp(-Math.abs(age)*14);
+    key.intensity=2.64+2.5*Math.exp(-Math.abs(age)*14);
     camera.position.set(244*push,-201*push,lerp(2120,34,push));camera.updateMatrixWorld();
     gl.render(world,camera);
     const centre=O.getWorldPosition(new T.Vector3()).project(camera);

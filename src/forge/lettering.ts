@@ -1,10 +1,10 @@
 import * as T from 'three';
 import { type } from '../spectrum';
 import { carrier, clutch } from './typeRig';
-import { studioType } from '../studioType';
+import { studioType } from '../studio/studioType';
 import { transformType } from './transform';
 import { flaps, matrixDisplay } from './flip';
-import { black, copper, machining, nickel, oxide, steel } from '../machining';
+import { black, copper, machining, nickel, oxide, steel } from '../studio/machining';
 import { ice, warm, white, coal } from '../reactor/works';
 import { PI, ramp, silk, sin, cos } from '../sugar/design';
 import { bendX, glazeX, stampX, group, type mill } from './mill';

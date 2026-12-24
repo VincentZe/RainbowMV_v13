@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { aqua, black, copper, machining, metal, nickel, node, oxide, porcelain, steel } from '../machining';
+import { aqua, black, copper, machining, metal, nickel, node, oxide, porcelain, steel } from '../studio/machining';
 import { cos, sin, tau, ramp } from '../sugar/design';
 
 export type Part='case'|'pipes'|'ram'|'girder'|'rail'|'motor'|'rocker'|'spring';

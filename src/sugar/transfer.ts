@@ -4,10 +4,10 @@ import { ease, hash2, lerp } from '../util';
 import { dot, pose, ramp, sin, cos, ray, ring, silk, PI, tau, sound, type Sound } from './design';
 import { hall, hallProgress } from './space';
 import { black, cyan, orange, rect, white } from './plant';
-import { tale } from '../storybook';
+import { tale } from '../scenes/storybook';
 import { sight } from '../cloudFlight';
-import { compassAngle } from '../cloudsdale';
-import { wakePoint } from '../pegasus';
+import { compassAngle } from '../scenes/cloudsdale';
+import { wakePoint } from '../characters/pegasus';
 import { type } from '../spectrum';
 
 const steel='#637f90',coal='#09131b',brass='#ffcb69';

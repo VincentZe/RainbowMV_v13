@@ -1,6 +1,6 @@
 import * as T from 'three';
 import type { Ctx } from '../draw';
-import { castings, machining, node } from '../machining';
+import { castings, machining, node } from '../studio/machining';
 import { chord } from '../data';
 import { pressFinish } from '../pressLine';
 import { lerp } from '../util';
@@ -123,7 +123,7 @@ function instruments(parent:T.Group,feeds:T.CatmullRomCurve3[],upper:boolean){
     const i=lights.count++;marker.updateMatrix();lights.setMatrixAt(i,marker.matrix);
     lights.setColorAt(i,tint.set(col));
   }
-  return (notes:number[],r:Rhythm,flow:number,open:number)=>{
+  return (notes:number[],r:Rhythm,flow:number,open:number,charge:number)=>{
     lights.count=0;
     for(let i=0;i<12;i++){
       const a=(i+.5)*PI/12,stroke=open*(.119+notes[upper?i:11-i]**2*.93+.244*r.backbeat);
@@ -142,7 +142,7 @@ function instruments(parent:T.Group,feeds:T.CatmullRomCurve3[],upper:boolean){
         if(u>.98||u<.073)continue;
         path.getPointAt(u,p);path.getPointAt(u+.01,q);
         marker.position.lerpVectors(p,q,.5);marker.position.z+=.098;
-        marker.scale.set(p.distanceTo(q)*1.08,.07-.007*j,.043);
+        marker.scale.set(p.distanceTo(q)*1.08+charge,.07-.007*j+.096*charge,.043+.06*charge);
         marker.quaternion.setFromUnitVectors(axis,q.sub(p).normalize());
         add(j<3?'#fffbea':silk[upper?2-i%3:3+i%3]);
       }
@@ -230,6 +230,8 @@ const poses=[
   [64.69,0,0,4.73,0,0,throatZ,-.2,63]
 ];
 const arc=new T.CubicInterpolant(poses.map(k=>k[0]),poses.flatMap(k=>k.slice(1)),8);
+const shutters=[60.065,60.65,61.604,62.181,62.963,63.35,63.55];
+const shutterPulse=(t:number)=>Math.max(...shutters.map(at=>Math.exp(-Math.abs(t-at)*18)));
 export function irisCamera(cam:T.PerspectiveCamera,t:number,r:Rhythm,focus:number){
   if(t<=57.38)return focus;
   const [x,y,z,tx,ty,tz,roll,fov]=arc.evaluate(t);
@@ -239,7 +241,7 @@ export function irisCamera(cam:T.PerspectiveCamera,t:number,r:Rhythm,focus:numbe
   cam.position.lerp(eye,blend);cam.lookAt(aim);cam.rotateZ(roll);
   cam.quaternion.slerp(original,1-blend);
   const punch=r.drive*ramp(58.06,58.47,t)*(1-ramp(63.34,63.85,t));
-  cam.fov=lerp(49,fov,blend)-1.27*punch;cam.updateProjectionMatrix();
+  cam.fov=lerp(49,fov,blend)-1.27*punch-1.24*shutterPulse(t);cam.updateProjectionMatrix();
   return lerp(focus,eye.distanceTo(aim)-.47+.71*ramp(63.5,63.93,t),blend);
 }
 
@@ -261,21 +263,27 @@ export function diaphragm(world:T.Scene){
     return {s,slide,wheel,meters};
   });
   const barrel=node(rig),inner=collet(barrel),candy=sugar(barrel);
+  const lip=new T.Mesh(new T.TorusGeometry(4.175,.041,8,160),new T.MeshBasicMaterial({color:'#ffc77d'}));
+  lip.position.z=.37;rig.add(lip);
   const initial=rhythm(lock).turn;
   function update(t:number,r:Rhythm){
     rig.visible=t>=57.38;
     if(!rig.visible)return;
+    const pressure=shutterPulse(t);
+    lip.visible=pressure>.048;
+    lip.material.color.set('#ffb263').multiplyScalar(pressure*1.62);
+    lip.scale.setScalar(1+.043*(1-pressure));
     const dt=t-lock,press=ramp(58.35,58.99,t),shut=ramp(59.09,lock,t);
     const open=ramp(59.374,60.065,t),run=ramp(62.86,64.12,t);
     const turn=Math.max(0,r.turn-initial),spin=.39*Math.max(0,dt)+.267*turn+run*1.95;
     const notes=chord(t),flow=dt*1.76+turn*.211+run*1.42;
     for(const {s,slide,wheel,meters} of halves){
       slide.position.y=s*(9.27*(1-press)+1.39*(1-shut));
-      wheel.rotation.z=-spin;meters(notes,r,flow,open);
+      wheel.rotation.z=-spin;meters(notes,r,flow,open,shutterPulse(t+.083));
     }
     const flare=ramp(60.39,60.87,t)*(1-ramp(61.13,61.58,t));
     const angle=.754*(1-shut)+open*(.776-.283*r.drive+.095*r.backbeat+.158*flare+.244*run);
-    for(const blade of blades)blade.rotation.z=-angle;
+    for(const blade of blades)blade.rotation.z=-angle+.062*pressure;
     barrel.visible=dt>=0;inner.rotation.z=spin*1.64;
     candy.rotation.z=-dt*2.81-turn*.246-run*2.2;
   }

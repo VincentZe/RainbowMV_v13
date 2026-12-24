@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { land } from '../rhythm';
 import { type } from '../spectrum';
-import { studioType } from '../studioType';
+import { studioType } from '../studio/studioType';
 import { ramp } from '../sugar/design';
 import { deck } from './approach';
 import { coal, ice, iron, kit, steel, warm, white } from './works';

@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Rainbow Factory · 调色对比</title>
+<style>
+  * {box-sizing:border-box}
+  :root {color-scheme:dark; background:#101011; color:#f3f3f4; font:14px system-ui,"Microsoft Yahei",sans-serif}
+  body {margin:0 auto; width:min(94vw,1920px,calc((100vh - 186px)*16/9)); min-width:640px}
+  header,nav,footer {display:flex;align-items:center;gap:14px}
+  header {height:68px}
+  header strong {font-size:19px;letter-spacing:-.5px}
+  header strong:before {content:"";display:inline-block;height:15px;width:24px;margin-right:10px;
+    background:linear-gradient(90deg,#ff684f 16%,#ffaf40 16% 33%,#ffe96d 33% 50%,#78dcab 50% 67%,#68aff9 67% 83%,#b885ff 83%);transform:skew(-17deg)}
+  a {color:inherit;text-decoration:none}
+  a:hover {text-decoration:underline}
+  header span,footer,header a {color:#aaaab0;font-size:13px}
+  header a,nav a {margin-left:auto}
+  nav {height:62px;gap:8px}
+  nav a {color:#a9ebce}
+  select,button {border:1px solid #404045;background:#202023;border-radius:5px;padding:6px 13px;cursor:pointer;font:inherit}
+  button:hover,select:hover {background:#313135}
+  output {font:14px Consolas,monospace;margin-left:6px;color:#cbcbd2}
+  main {position:relative;width:100%;aspect-ratio:16/9;background:#19191a;isolation:isolate;overflow:hidden;--cut:50%}
+  main img,main input {position:absolute;margin:0;inset:0;width:100%;height:100%}
+  main img:first-child {clip-path:inset(0 calc(100% - var(--cut)) 0 0);z-index:1}
+  main input {z-index:3;opacity:0;cursor:ew-resize}
+  main:focus-within {outline:1px solid #aaa}
+  #handle {position:absolute;z-index:2;top:0;bottom:0;left:var(--cut);width:1px;background:white;box-shadow:0 0 4px #0008}
+  #handle:after {content:"‹   ›";white-space:pre;font:16px/26px system-ui;background:#171719cc;
+    border:1px solid #eee;border-radius:20px;width:36px;text-align:center;position:absolute;top:50%;transform:translate(-50%,-50%)}
+  footer {justify-content:space-between;height:40px}
+  footer b {font-weight:500;color:#e2e2e4}
+  #stage[data-edge] #handle {visibility:hidden}
+</style>
+</head>
+<body>
+<header>
+  <strong>Rainbow Factory</strong><span>调色对比　/　1920 × 1080</span>
+  <a href="./progress.html">渲染队列 ↗</a>
+</header>
+<main id="stage">
+  <img id="before" alt="原始合成"><img id="after" alt="调色后">
+  <span id="handle"></span>
+  <input type="range" min="0" max="1000" value="500" aria-label="调整原始合成与调色后的分界">
+</main>
+<footer><b>原始合成</b><span id="tips">拖动分界线对比　·　双击居中　·　按 A / D 切换镜头</span><b>调色后</b></footer>
+<nav>
+  <button type="button" id="prev" aria-label="上一镜头">←</button>
+  <select id="shots" aria-label="选择镜头"></select>
+  <button type="button" id="next" aria-label="下一镜头">→</button>
+  <output id="time"></output>
+  <a id="play" hidden target="_blank" rel="noopener">从此处播放成片 ↗</a>
+</nav>
+<script type="module">
+const node=id=>document.getElementById(id);
+const labels=['星轨','机械标题','立体书','云层飞行','穿越线框','电弧','长滚轴','机械光圈','浮空城','神庙剖面',
+  '金属字','锻造','机械组装','印刷','回收线','六罐供能','彩烟旋涡','色块','失色','心电图',
+  '重返仿星器','光流冲刷','光束','透镜','晶圆','芯片','机房','黑色神庙','云城','尾屏'];
+const stage=node('stage'),range=stage.querySelector('input'),select=node('shots');
+function split(){
+  stage.style.setProperty('--cut',Number(range.value)/10+'%');
+  stage.toggleAttribute('data-edge',range.value==='0'||range.value==='1000');
+}
+range.addEventListener('input',split);
+range.ondblclick=()=>{range.value=500;split()};
+const base='/out/cycles/finish/',preview='/out/cycles/storm/previews/';
+const frames=await fetch(base+'proof/shots.json',{cache:'no-store'}).then(r=>r.json());
+const secs=f=>(f/30).toFixed(2);
+const index=await fetch(preview+'clips.json',{cache:'no-store'}).then(r=>r.json()).catch(()=>null);
+const movie=index?.clips.find(item=>item.graded);
+for (const [i,f] of frames.entries())
+  select.add(new Option(String(i+1).padStart(2,'0')+'　'+(labels[i]??'')+'　'+secs(f)+' s',f));
+let serial=0;
+async function show(i){
+  select.selectedIndex=(i+frames.length)%frames.length;
+  const f=Number(select.value), token=++serial;
+  const id=String(f).padStart(5,'0');
+  const images=['negative','proof'].map(dir=>{
+    const im=new Image();
+    const pickup=(f>=4170&&f<=4190)||(f>=5267&&f<=5334);
+    const edition=movie?.clean&&(dir==='proof'||(f>=4538&&f<=4731))?'clean/':
+      movie?.breakthrough&&(dir==='proof'||pickup)?'breakthrough/':'';
+    im.src=base+edition+dir+'/'+id+'.png'+(movie?'?v='+movie.version:'');
+    return im;
+  });
+  try{
+    await Promise.all(images.map(im=>im.decode()));
+    if(token!==serial)return;
+    node('before').src=images[0].src;
+    node('after').src=images[1].src;
+    node('time').textContent='F '+id+'  /  30 fps';
+    history.replaceState(null,'','?f='+f);
+    if(movie){
+      node('play').href=preview+movie.file+'?v='+movie.version+'#t='+(f/30).toFixed(3);
+      node('play').hidden=false;
+    }
+  } catch {
+    if(token===serial)node('time').textContent='未找到第 '+f+' 帧的对比图';
+  }
+}
+const change=n=>show(select.selectedIndex+n);
+node('prev').onclick=()=>change(-1);
+node('next').onclick=()=>change(1);
+select.onchange=()=>change(0);
+window.addEventListener('keydown',e=>{
+  if(!e.altKey&&!e.ctrlKey&&!e.metaKey){
+    if(e.code==='KeyA')change(-1);
+    if(e.code==='KeyD')change(1);
+  }
+});
+const start=Number(new URLSearchParams(location.search).get('f')||4143);
+show(Math.max(0,frames.indexOf(start)));
+</script>
+</body>
+</html>

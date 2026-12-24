@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { node, machining, black, oxide, steel, nickel, porcelain, copper, aqua } from '../machining';
+import { node, machining, black, oxide, steel, nickel, porcelain, copper, aqua } from '../studio/machining';
 import { chamber, carriage } from './chamber';
 import { plate } from '../reactor/works';
 import { sin,cos,tau,PI,ramp } from '../sugar/design';

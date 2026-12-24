@@ -1,7 +1,7 @@
 import { type Ctx } from './draw';
 import { diamond, fly, impact } from './starFlight';
 import { machinery } from './machineType';
-import { musicBox } from './strings';
+import { musicBox } from './scenes/strings';
 import { six, tau } from './spectrum';
 import { ease, hash2, smooth, W, H } from './util';
 

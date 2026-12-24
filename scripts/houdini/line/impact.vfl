@@ -1,0 +1,55 @@
+// F5279: the stopped press takes the first hit. F5308: the latch breaks.
+float f=@Frame;
+float unlock=smooth(5307.,5319.,f);
+float a=max(0.,f-5279.);
+float b=max(0.,f-5308.);
+float pulse=exp(-a*.4)*float(f>=5279.)+exp(-b*.29)*float(f>=5308.);
+float rattle=sin(a*2.2)*exp(-a*.28)+sin(b*2.1)*exp(-b*.3);
+#ifdef LETTERPRESS
+if (int(f@word)==3) {
+    float gate=smooth(5272.,5279.,f);
+    int id=int(f@letter);
+    int part=int(f@part);
+    int tier=i@tier;
+    float wave=sin(a*1.77-id*.83-tier*.5);
+    float push=(.21*wave+.57*rattle)*(1.-unlock)*smooth(5278.,5281.,f);
+    @P.z+=-17.*(1.-gate)+push-.23*pulse;
+    @P.y-=.86*(1.-gate)+.04*push;
+    @P.z-=tier*(.034*sin(a*1.2)*smooth(5278.,5283.,f)*(1.-unlock)+.22*unlock);
+    if (f<5279.) @Cd*=.009+.036*smooth(5275.,5279.,f);
+    else @Cd*=1.+pulse*1.2;
+    if(id==4){
+        // Open the narrow counter while preserving the outer shoulders.
+        // Every Z copy uses the same contour, including the rear cap.
+        vector pivot=set(1.207,-2.022,.202);
+        vector d=@P-pivot;
+        float dx=d.x-.023*d.y;
+        @P.x+=unlock*(.295*tanh(dx*20.)*(1.-smooth(.2,.81,abs(dx))));
+        @P.z-=tier*.46*unlock;
+        if(part==3 || part==4){
+            vector hues[]=array(set(1.,.022,.063),set(1.,.22,.014),set(1.,.69,.02),
+                         set(.008,.96,.44),set(.01,.54,1.),set(.19,.075,1.),set(.74,.04,1.),set(.9,.85,1.));
+            float hit=exp(-pow((f-5323.5-tier*.85)*.94,2.));
+            @Cd=lerp(@Cd,hues[tier]*(part==3?4.6:1.15)*(1.+2.6*hit),unlock);
+        }
+    }
+    if(id!=4)@P.x+=sign(@P.x-1.21)*smooth(5314.,5323.,f)*.78;
+}else{
+    @P.y+=smooth(5290.,5314.,f)*1.58+unlock*3.;
+    @P.z-=.67*pulse+.31*rattle;
+}
+#endif
+#ifdef CONDUIT
+@Cd*=1.+pulse*5.5;
+#endif
+#ifdef REFRACTED_SPRAY
+@Cd*=(1.+pulse*1.8)*(1.-smooth(5313.,5320.,f));
+@P.z+=.42*rattle;
+f@headfade=lerp(f@headfade,1.,smooth(5313.,5320.,f));
+#endif
+#ifdef ATOMIZATION
+@Cd*=1.+pulse*1.2;
+#endif
+#ifdef SPECTRUM
+@Cd*=1.+pulse*.65;
+#endif

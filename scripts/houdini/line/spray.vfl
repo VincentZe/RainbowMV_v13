@@ -1,0 +1,88 @@
+// Ribbon-born spray and hard flecks stripped from individual counters.
+// A streak is a triangulated sliver. No pixel-wide viewport hairlines.
+int role=int(f@kind);
+int word=int(f@word);
+float s=v@local.x;
+float edge=2.*v@local.y-1.;
+vector seed=v@dice;
+vector odds=v@noise;
+float alive=point(1,sprintf("opacity%d",word),frame);
+float speed=chf("../CTRL/speed");
+float density=chf("../CTRL/dust");
+float q=frac(sec*(1.35+1.39*odds.x)*speed+seed.x);
+float k=sin(tau*.5*q);
+float age=point(1,sprintf("age%d",word),frame);
+float pulse=.58+.42*sin(age*34.+5.*odds.y+f@letter*.73);
+vector col=ice;
+vector pixel=0.;
+float z=1.;
+float g=1.;
+if(role==3||role==4){
+    // Freely moving guides at the tunnel wall and high-speed streaks
+    // just above the band surface. Aperture, colour and flow are shared.
+    float phase=frac(seed.x+travel*speed*(.046+.071*seed.y));
+    float flow=smooth(.0,.23,phase)*(1.-smooth(.83,1.,phase));
+    float angle=role==3?tau*seed.z:1.570796-1.94*(seed.z-.5)*2.;
+    vector dir=set(cos(angle),sin(angle),0.);
+    if(role==4){
+        float halfspan=point(1,"spread",frame);
+        float theta=1.56*turn;
+        vector sample=set(halfspan*(seed.z*2.-1.),1.,0.);
+        dir=normalize(set(cos(theta)*sample.x+sin(theta)*sample.y,cos(theta)*sample.y-sin(theta)*sample.x,0.));
+    }
+    vector ortho=set(-dir.y,dir.x,0.);
+    float dist=lerp(83.,1308.,pow(phase,2.23));
+    float dash=(role==3?8.+314.*pow(odds.y,3.):4.+171.*pow(odds.y,3.))*(.1+phase*phase);
+    float len=dist+s*dash;
+    float sz=(.28+1.29*pow(odds.z,4.))*(.17+s)*(.36+.74*phase);
+    pixel=source+len*dir+sz*edge*ortho;
+    z=focal*(role==3?5.72:2.87)/len;
+    z=clamp(z,1.5,97.);
+    if(role==3)z=max(z,7.25);
+    if(role==4&&odds.x>.27)z=max(z,6.71);
+    col=role==3?lerp(ink(seed.y),ice,.23):lerp(ink(seed.z),ice,.57);
+    col*=.46+s*s*(.6+1.77*odds.z);
+    g=flow*(role==3?.55:.86*smooth(175.38,176.19,t));
+}else{
+    vector site=v@site;
+    vector anchor=projectInk(site,word,frame);
+    vector outward=normalize(anchor-source);
+    vector ortho=set(-outward.y,outward.x,0.);
+    float len=length(anchor-source);
+    float erosion=word==3?wash:0.;
+    float exposed=1.-.46*f@counter;
+    float chance=1.;
+    float d=0.;
+    float lateral=0.;
+    float thickness=1.;
+    float curve=1.-s;
+    if(role==0){
+        // Combed fragments on the lip, with a ragged, incandescent edge.
+        d=(s-.24)*(1.7+45.*pow(seed.y,3.))*(.4+1.1*pulse)*exposed;
+        lateral=(.5-odds.z)*3.*s;
+        thickness=(.45+seed.z*.97)*curve;
+        chance=.54+.59*pulse;
+    }else if(role==1){
+        float step=q-.09*curve;
+        d=step*(18.+seed.y*104.)*exposed;
+        lateral=sin(step*4.53)*12.*(odds.z-.5);
+        thickness=(.31+1.24*pow(seed.z,4.))*(.3+s);
+        chance=k;
+    }else{
+        float step=max(.01,q-(.007+.12*pow(odds.y,3.))*curve);
+        d=step*step*(58.+488.*pow(seed.y,2.))*(1.+.25*kick);
+        lateral=sin(step*3.14159)*47.*(odds.z-.5);
+        thickness=(.51+1.84*pow(seed.z,5.))*(.23+.66*s);
+        chance=k*k;
+    }
+    float zoom=front(site.x,word,alive)-.172;
+    pixel=anchor+outward*d+ortho*(thickness*edge+lateral);
+    z=zoom*len/(len+max(0.,d)+1.);
+    col=lerp(ink(site.x),ice,(.25+.62*odds.y)*(.17+.83*(role==0?curve:s*s)));
+    col*=(role==0?.53+.54*pulse:.25+1.43*s*s)*(.56+.73*seed.z);
+    g=erosion*chance*alive;
+}
+if(g*density<.04||z<.1||z>110.)removepoint(0,@ptnum);
+@P=spaceP(pixel,z,focal,roll);
+@Cd=col*g*density;
+v@N={0,0,1};

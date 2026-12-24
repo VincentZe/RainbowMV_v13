@@ -1,11 +1,12 @@
 import * as T from 'three';
 import type { Ctx } from './draw';
 import { flightRenderer } from './starFlight';
-import { arch, bank, candy, letters, sky, star, tale } from './storybook';
-import { distantCity } from './cloudsdale';
-import { temple } from './temple';
-import { spillCloud } from './spillCloud';
-import { bookStart, bridgeX, bridgeY, flexBridge } from './elasticRainbow';
+import { arch, bank, candy, letters, sky, star, tale } from './scenes/storybook';
+import { distantCity } from './scenes/cloudsdale';
+import { paperStar, tabs } from './scenes/paperStar';
+import { temple } from './scenes/temple';
+import { spillCloud } from './effects/spillCloud';
+import { bookStart, bridgeX, bridgeY, flexBridge } from './scenes/elasticRainbow';
 import { H, W, ease, hash2, lerp, smooth } from './util';
 import { rhythm } from './rhythm';
 
@@ -38,6 +39,7 @@ function makeBook() {
   }
   const page=layer(W,H,960,540,540,0),bridge=layer(1580,904,bridgeX,bridgeY,828,1,56,32);
   const surface=bridge.mesh.geometry.getAttribute('position');
+  const spark=paperStar(book);
   const hinge=new T.Group(),city=temple();book.add(hinge);hinge.add(city.group);
   city.group.children.forEach(m=>m.renderOrder++);
   const springs=[[161,947,1.08],[384,830,.67],[1459,871,.76],[1723,964,1.18]].map(([x,y,size],i)=>({
@@ -69,16 +71,16 @@ function makeBook() {
       surface.setZ(j,unfold*flexBridge(surface.getX(j),surface.getY(j),t));
     }
     surface.needsUpdate=true;
-    const island=distantCity(t), rise=ease.outBack((t-22.76)/.91);
+    const island=distantCity(t), rise=ease.outBack((t-23.86)/.74);
     // The same temple as the fly-by folds down to the printed island.
     hinge.rotation.x=1.22*rise*(1-dive);
     hinge.position.set(lerp(862,island.x,flatten)-960,540-lerp(833,island.y+240,flatten),1.3);
     city.group.visible=rise>0;
     city.group.position.y=240*rise;
     city.group.scale.setScalar(lerp(.745+.026*kick,island.s,flatten)*rise);
-    if(rise>0)city.update(t,-1,smooth((t-22.91)/.63)*(1-flatten));
+    if(rise>0)city.update(t,-1,smooth((t-23.89)/.63)*(1-flatten));
     for(const [i,cloud] of springs.entries()){
-      const age=t-23.08-i*.163,fold=smooth((t-25.57-i*.05)/.96);
+      const age=t-tabs[i],fold=smooth((t-25.57-i*.05)/.96);
       const lift=ease.outBack(age/.61)*(1-fold);
       cloud.mesh.visible=lift>0;
       if(!cloud.mesh.visible)continue;
@@ -99,13 +101,17 @@ function makeBook() {
       }
       g.restore();
     });
-    const theta=show*(1.04-.35*fly), yaw=(-.69+1.33*fly)*show;
-    const distance=focal*(1+show*(.64+.083*Math.cos(t*3)-.033*kick));
+    const theta=show*(.92-.23*fly), yaw=(-.69+1.33*fly)*show;
+    const follow=show*(1-smooth((t-25.4)/.72));
+    const pan=follow*lerp(-355,325,smooth((t-23.3)/1.78));
+    const distance=focal*(1+show*(.49+.095*Math.cos(t*3)-.033*kick)-.22*follow);
     const z=show*91;
     cam.position.set(distance*Math.sin(theta)*Math.sin(yaw),-distance*Math.sin(theta)*Math.cos(yaw),z+distance*Math.cos(theta));
-    cam.lookAt(0,0,z);cam.rotateZ((.11-.17*fly)*show);
+    cam.position.x+=pan;cam.lookAt(pan,0,z);cam.rotateZ((.11-.17*fly)*show);
+    spark.draw(t);
     gl.render(scene,cam);c.drawImage(gl.domElement,0,0);
-    for(let i=0;i<126;i++) {
+    spark.glint(c,cam,t);
+    for(let i=0;i<49;i++) {
       const a=t-bookStart-hash2(i,71)*2.70;
       if(a<0||a>1.44)continue;
       const q=hash2(i,92)*Math.PI*2,r=(218+1015*hash2(i,28))*ease.outQuad(a/1.4);

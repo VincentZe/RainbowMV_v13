@@ -1,0 +1,69 @@
+// Individual spectral rails. A helical entrance opens to a fan whose
+// edges have fixed world-space width. Stripes and micro-threads share Z.
+int id=int(v@local.z);
+float s=v@local.x;
+float w=v@local.y;
+int kind=int(f@kind);
+int channel=int(f@channel);
+vector seed=v@dice;
+float speed=chf("../CTRL/speed");
+float flow=travel*speed;
+float open=smooth(175.19,176.08,t);
+float strip=channel+f@offset+w*f@span;
+float a=(strip-3.)/3.;
+float side=1.;
+float shine=1.;
+float u=s;
+if(kind>=1){
+    float age=frac(seed.x+flow*(.039+.035*seed.y));
+    float tail=kind==1?.10+.47*seed.z:.017+.083*seed.y;
+    u=clamp(age*(1.+tail)-tail*(1.-s),.0,1.);
+    shine=smooth(.0,.045,age)*(1.-smooth(.86,1.,age));
+}
+float near=.46;
+// Extend the distant end beyond the last cassette, without stretching
+// the travelling texture in the foreground.
+float z=lerp(49.,near,pow(u,.49))+105.*pow(1.-u,34.)*(1.-turn);
+float fan=point(1,"spread",frame)*chf("../CTRL/ribbon");
+float twist=(1.-open)*(3.45-2.1*u+sec*2.85+.44*sin(u*5.-sec*4.));
+float radius=lerp(.81,2.67*fan,open);
+float spin=(channel+.5)*tau/6.+twist;
+float x=lerp(.89*cos(spin)+.92*(strip-channel-.5),a*radius,open);
+float y=lerp(1.93+.82*sin(spin)+.13*sin(14.*u+3.*spin),2.67,open);
+float wind=(1.-open)*.57*sin(7.*u+sec*4.);
+x+=wind;
+// Resolve the distant few pixels into a point instead of a clipped edge.
+float tip=smooth(0.,.036,u);
+x*=tip;
+y*=tip;
+float v=turn;
+float tilt=1.56*v;
+float dx=focal/z*x;
+float dy=focal/z*y;
+float phase=lerp(0.,1.95*pow(1.-u,2.)-1.14*u,v);
+float radiusY=lerp(dx,dx*cos(phase)*.58,v);
+vector p=source+set(cos(tilt)*radiusY+sin(tilt)*dy,cos(tilt)*dy-sin(tilt)*radiusY,0.);
+float tau0=channel*.731+flow*.2;
+float contact=smooth(.007,.36,u);
+vector col=spectrum(channel);
+float flick=pow(.5+.5*cos(tau*(1.61*u-tau0)),12.);
+if(kind==0){
+    float band=f@value;
+    float pulse=pow(.5+.5*cos(tau*(1.76*u-flow*(.098+.024*seed.z)+seed.y)),15.);
+    float bright=.58+.53*pulse+.59*flick+.26*kick;
+    float reflected=lerp(1.04,.71,wash*smooth(0.,1.,u));
+    float white=pow(max(0.,band-1.),2.)*.32;
+    col=(col*band+white*ice)*bright*reflected;
+    col+=ice*(.24+.38*snare+.42*flick)*pow(1.-u,9.);
+    col+=lerp(ice,col,.24)*(1.68+1.32*hit)*pow(1.-u,20.);
+    z*=1.+.16*(1.-open)*sin(spin);
+}else{
+    z*=.996-.063*seed.y;
+    float longitudinal=pow(s,1.38);
+    float flare=kind==1?.51+.54*seed.x:1.5+2.23*seed.z;
+    col=lerp(col,ice,(.055+.73*pow(seed.x,3.))*longitudinal);
+    col*=.7+shine*longitudinal*flare*(1.+.64*kick)*1.62;
+}
+@P=spaceP(p,z*(2.63+turn*4.25),focal,roll);
+@Cd=col;
+v@N={0,0,1};

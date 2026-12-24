@@ -155,12 +155,13 @@ function reload(world:T.Scene){
   return (t:number)=>{
     const hoist=ramp(127.62,128.694,t),returning=ramp(128.36,130.2,t);
     const release=ramp(131.383,131.69,t),clear=ramp(131.68,132.345,t);
-    const x=bayX*ramp(128.25,129.78,t),y=deck+.14+5.12*hoist-4*ramp(130.2,131.383,t);
+    const stop=.124*Math.exp(-Math.abs(t-128.308)*15);
+    const x=bayX*ramp(128.25,129.78,t),y=deck+.14+5.12*hoist-stop-4*ramp(130.2,131.383,t);
     bridge.position.z=bayZ*returning;
     trolley.position.x=x+26.8*ramp(132.345,134.12,t);
     load.position.set(x,y,bridge.position.z);
     grab.position.y=y+4.26*clear;
-    jaws.forEach((jaw,j)=>jaw.position.x=(j?1:-1)*.58*release);
+    jaws.forEach((jaw,j)=>jaw.position.x=(j?1:-1)*(.58*release+.16*(1-ramp(128.19,128.308,t))));
     piston.position.y=grab.position.y+4.35;piston.scale.y=17.3-piston.position.y;
   };
 }

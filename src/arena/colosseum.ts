@@ -174,10 +174,23 @@ function die(parent:T.Group){
   const c=canvas.getContext('2d')!,map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
   const plate=new T.Mesh(new T.CircleGeometry(4.65,128),new T.MeshBasicMaterial({map}));
   plate.rotation.x=-PI/2;plate.position.y=-4.83;parent.add(plate);
+  // The dial is below the near coils. The flattened Cycles pass has no
+  // depth buffer, so track the lip of the last coil during the pull-out.
+  const lip={value:0};
+  plate.material.onBeforeCompile=shader=>{
+    shader.uniforms.lip=lip;
+    shader.fragmentShader='uniform float lip;\n'+shader.fragmentShader.replace(
+      '#include <clipping_planes_fragment>',
+      `#include <clipping_planes_fragment>
+       if (gl_FragCoord.x + 1080. - gl_FragCoord.y > lip) discard;`);
+  };
   const rise=register(plate,parent,c);
   let last='';
   return (dyes:number,t:number,r:ReturnType<typeof rhythm>,cam:T.PerspectiveCamera)=>{
     rise(t,r,cam);
+    const exit=t*30-4715;
+    plate.visible=exit>0;
+    lip.value=exit>=17?3001:985+exit*55+128*ramp(0,3,exit)+930*ramp(11,17,exit);
     if(t>161.386){last='';return}
     const key=`0${dyes}/06`;if(key===last)return;last=key;
     c.fillStyle='#11121b';c.fillRect(0,0,1024,1024);

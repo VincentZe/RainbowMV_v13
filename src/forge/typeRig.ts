@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { aqua, black, copper, machining, metal, nickel, node, oxide, porcelain, steel } from '../machining';
+import { aqua, black, copper, machining, metal, nickel, node, oxide, porcelain, steel } from '../studio/machining';
 import { cos, PI, ramp, sin, tau } from '../sugar/design';
 
 // A machined cheek plate with a recessed inspection slot. Local X goes from

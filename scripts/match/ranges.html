@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>Rainbow Factory · Cycles 渲染范围</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#0d1015;--line:#28313b;--soft:#9daebd;--ink:#edf3f8;--base:#71e2cb;--add:#8fbbff;--option:#e9ae79;--test:#c8b8fb}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 "Segoe UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{width:94%;max-width:1360px;min-width:860px;margin:26px auto 40px}
+header,nav,.stats,.key{display:flex;align-items:center;gap:10px}
+header{padding-bottom:15px;border-bottom:1px solid var(--line)}
+h1{font-size:20px;margin:0 auto 0 0;font-weight:600}
+h1 span{font:600 13px "Segoe UI";letter-spacing:.13em;color:var(--base);margin-right:20px}
+small,footer,.muted{color:var(--soft);font-size:13px}
+a{color:#cde0f3;text-decoration:none}a:hover{text-decoration:underline;color:white}
+nav{margin-top:20px;gap:6px}
+button{background:transparent;border:1px solid #364250;border-radius:5px;padding:7px 16px;color:#d1deeb;cursor:pointer;font:inherit}
+button:hover{background:#23303b}button[aria-pressed=true]{color:#08171c;background:#b5eee4;border-color:transparent;font-weight:600}
+#csv{margin-left:auto}button:disabled{opacity:.35;cursor:default}
+.stats{margin:20px 0 18px;gap:0}
+.stats>div{flex:1;border-left:1px solid var(--line);padding-left:26px}
+.stats>div:first-child{border-left:0;padding:0}
+strong{font:500 32px/1.25 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums;display:block}
+.stats>div:first-child strong{color:var(--base)}
+#axis,.track{position:relative}
+#axis{height:23px;font:12px Consolas,monospace;color:var(--soft)}
+#axis span{position:absolute;transform:translateX(-50%)}
+#axis span:first-child{transform:none}#axis span:last-child{transform:translateX(-100%)}
+.track{height:18px;background:#212a35;margin-bottom:4px;border-radius:3px;overflow:hidden}
+.track+.track{height:6px}
+.base{--col:var(--base)}.add{--col:var(--add)}.option{--col:var(--option)}.test{--col:var(--test)}
+.track a{position:absolute;height:100%;background:var(--col);border-right:1px solid var(--bg)}
+.track a:hover{background:white}
+.key{gap:19px;margin:12px 0 8px;color:#bccbda;font-size:13px}
+.key span:before,.tag:before{content:'';background:var(--col);display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px}
+.key .muted{margin-left:auto}
+#overlap{padding:9px 0 14px;color:#bacbdd;font-size:13px}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;border-bottom:1px solid var(--line);padding:8px 10px;white-space:nowrap}
+th{font-weight:400;color:var(--soft);background:#171e27;font-size:13px;position:sticky;top:0}
+tr:hover{background:#171f28}td:first-child,th:first-child{text-align:center;width:36px}
+td:nth-child(2){width:104px;padding:6px}
+td:nth-last-child(-n+3),th:nth-last-child(-n+3){text-align:right;font-variant-numeric:tabular-nums}
+td:nth-child(4){white-space:normal;min-width:230px}
+td small{display:block;font-size:12px;margin-top:2px}
+img{display:block;width:96px;height:54px;border-radius:3px;object-fit:cover}
+input{accent-color:var(--col);width:16px;height:16px;cursor:pointer}
+label{cursor:pointer}label:hover{color:var(--col)}.tag{font-size:13px;color:var(--col)}
+.off{color:#98a7b6}.off img{filter:saturate(.5);opacity:.66}
+footer{padding:14px 0}footer p{margin:5px 0}
+@media(max-width:1080px){.key .muted{display:none}td,th{padding:6px}td small{font-size:11px}}
+</style>
+<main>
+  <header><h1><span>RAINBOW FACTORY</span>Cycles 渲染范围</h1>
+    <small>1920 × 1080　/　30 fps　/　233.25 秒</small>　<a href="cycles.html">查看 Cycles 样帧 ↗</a>
+  </header>
+  <nav aria-label="切换范围">
+    <button data-plan="test">旧版测试</button><button data-plan="base">原三场景完整段</button>
+    <button data-plan="industry">推荐工业段</button><button data-plan="all">含可选镜头</button>
+    <button id="csv">导出所选 CSV ↓</button>
+  </nav>
+  <div class="stats" aria-live="polite">
+    <div><small>成片覆盖 · 秒</small><strong id="seconds"></strong></div>
+    <div><small>成片帧数 · 去重</small><strong id="unique"></strong></div>
+    <div><small>转场多渲 · 帧</small><strong id="extra"></strong></div>
+    <div><small id="platesLabel">分层出图 · 帧</small><strong id="plates"></strong></div>
+  </div>
+  <div id="axis"></div><div id="chosen" class="track"></div><div id="reference" class="track"></div>
+  <div class="key"><span class="base">原三场景</span><span class="add">建议新增</span><span class="option">可选</span>
+    <span class="test">下轨 · Match 测试 22.20 秒</span><div class="muted">勾选镜头试算，点击缩略图查看网页原片</div>
+  </div>
+  <div id="overlap"></div>
+  <table>
+    <thead><tr><th><input type="checkbox" id="selectAll" aria-label="选择全部镜头"></th><th>网页画面</th><th>范围</th>
+      <th>场景与衔接</th><th>音乐区间 / 秒</th><th>全片帧号</th><th>出图帧数</th></tr></thead>
+    <tbody></tbody>
+  </table>
+  <footer>
+    <p>按全片 0 秒起的 30 fps 采样统计。时间不含出点，帧号从 0 开始且含末帧。按场景调用预留转场遮罩内的底图，合成层和快门子采样不另计。</p>
+    <p>片头追逐、童话场景、二维活塞、弹弦、加速光束与片尾白色界面沿用网页。174.63 至 175.53 秒的光束覆盖在仿星器上。</p>
+    <p>此页只计算范围。旧版视频使用 Match，Cycles 对照页为两个时刻的静帧。勾选不会启动渲染或更改剪辑。</p>
+  </footer>
+</main>
+<script type="module">
+import {fps,frames,end,groups,shots,tests,plans,summarize,csv} from './ranges.js';
+const $=s=>document.querySelector(s);
+const n=x=>x.toLocaleString('en-US');
+const sample=t=>'/?t='+t;
+const pc=f=>100*f/frames+'%';
+const bar=s=>`<a class="${s.group}" style="left:${pc(s.first)};width:${pc(s.count)}"
+  title="${s.name} · ${s.start}–${s.stop} s" href="${sample(s.still)}" target="_blank" rel="noopener"></a>`;
+$('#axis').innerHTML=[0,30,60,90,120,150,180,210,end].map(t=>
+  `<span style="left:${t/end*100}%">${t}s</span>`).join('');
+$('#reference').innerHTML=tests.map(bar).join('');
+const tbody=$('tbody'),all=$('#selectAll'),buttons=document.querySelectorAll('[data-plan]');
+let visible,selected;
+function openPlan(key){
+  visible=key==='test'?tests:shots;
+  tbody.innerHTML=visible.map((s,i)=>`<tr class="${s.group}">
+    <td><input id="s${i}" type="checkbox" ${plans[key].includes(s)?'checked':''}></td>
+    <td><a href="${sample(s.still)}" target="_blank" rel="noopener" title="查看 ${s.still} s">
+      <img src="../../out/match/ranges/${s.id}.jpg" alt="${s.name}"></a></td>
+    <td><span class="tag">${groups[s.group]}</span></td>
+    <td><label for="s${i}">${s.name}</label><small>${s.note}</small></td>
+    <td>${s.start} – ${s.stop}</td><td>${s.first} – ${s.last}</td><td>${s.count}</td>
+    </tr>`).join('');
+  update();
+}
+function update(){
+  selected=visible.filter((s,i)=>{
+    const on=$('#s'+i).checked;
+    tbody.rows[i].classList.toggle('off',!on);
+    return on;
+  });
+  all.checked=selected.length===visible.length;
+  all.indeterminate=!all.checked && selected.length>0;
+  for(const b of buttons){
+    const set=plans[b.dataset.plan];
+    b.setAttribute('aria-pressed',String(set.length===selected.length && set.every(s=>selected.includes(s))));
+  }
+  const summary=summarize(selected);
+  $('#seconds').textContent=summary.seconds.toFixed(2);
+  for(const k of ['unique','extra','plates'])$('#'+k).textContent=n(summary[k]);
+  $('#platesLabel').textContent=visible===tests?'Match 测试 · 帧':'Cycles 分层出图 · 帧';
+  $('#chosen').innerHTML=selected.map(bar).join('');
+  $('#csv').disabled=!selected.length;
+  $('#overlap').textContent=visible===tests?'三段旧版 Match 测试合计 666 帧。正式 Cycles 出图仍需覆盖这些时刻。':
+    summary.overlaps.map(o=>{
+      const pair=selected.filter(s=>o.ids.includes(s.id));
+      return Math.max(...pair.map(s=>s.start))+'–'+Math.min(...pair.map(s=>s.stop))+' 秒 · '+
+        pair.map(s=>s.name).join(' + ')+'，多渲 '+(o.last-o.first+1)+' 帧';
+    }).join('　　 ')||'当前选择没有重叠的 Cycles 底图。';
+}
+for(const b of buttons)b.onclick=()=>openPlan(b.dataset.plan);
+all.onchange=()=>{for(const box of tbody.querySelectorAll('input'))box.checked=all.checked;update()};
+tbody.onchange=update;
+$('#csv').onclick=()=>{
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([csv(selected)],{type:'text/csv;charset=utf-8'}));
+  a.download=visible===tests?'match-tests.csv':'cycles-selection.csv';
+  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+openPlan('industry');
+</script>
+</html>

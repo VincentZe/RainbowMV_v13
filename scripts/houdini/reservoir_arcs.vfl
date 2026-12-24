@@ -1,0 +1,381 @@
+// Detail SOP. The same stepped leader drawing as sugar/arcLight.ts, in world space.
+// Input 1 = animated metal. Input 2 = electrode positions and musical cues.
+function int stroke(int source; int kind) {
+    int line=addprim(0,"polyline");
+    setprimattrib(0,"source",line,source);
+    setprimattrib(0,"kind",line,kind);
+    return line;
+}
+function void knot(int line;vector pos;vector dye;float width;float light;int contact) {
+    int pt=addpoint(0,pos);
+    addvertex(0,line,pt);
+    setpointattrib(0,"width",pt,width);
+    setpointattrib(0,"Cd",pt,dye);
+    setpointattrib(0,"power",pt,light);
+    setpointattrib(0,"contact",pt,contact);
+    setpointattrib(0,"path",pt,line);
+}
+// Hold a channel through a return stroke. New leaders snap to a new seed.
+function float envelope(float dt) {
+    return smooth(-.027,0.,dt)*(1.-smooth(.038,.235,dt))*(.88+.12*cos(63.*dt));
+}
+// Split long segments before the small ones. The major bends survive a
+// return stroke, while the finer teeth jitter independently.
+function vector[] channelpath(vector a,b,view; float base,detail,bow; int n) {
+    vector pts[];
+    resize(pts,n+1);
+    pts[0]=a;pts[n]=b;
+    vector dir=normalize(b-a);
+    vector across=normalize(cross(dir,view));
+    vector along=normalize(cross(across,dir));
+    float span=distance(a,b);
+    for(int step=n;step>1;step/=2){
+        float amp=span*.135*pow(float(step)/n,.83);
+        if(step<=n/4)amp*=1.31;
+        float seed=step>n/4?base:detail;
+        for(int m=step/2;m<n;m+=step){
+            vector p=lerp(pts[m-step/2],pts[m+step/2],.5);
+            vector noise=rand(set(seed,m,step))*2.-1.;
+            p+=amp*(noise.x*across+noise.y*.57*along+noise.z*.44*dir);
+            if(step==n)p.y-=bow;
+            pts[m]=p;
+        }
+    }
+    return pts;
+}
+// Every daughter starts at a real vertex of its parent. Two generations
+// of tapered streamers are only affordable on channels with enough charge.
+function void streamer(int src; vector a,b,view,dye; float width,amp,seed,density,tick) {
+    // Keep a thin, bright conducting trace almost to the tip. The fine
+    // teeth change every exposure while the older forks can flash again.
+    float jitter=seed+1.73*tick;
+    float flash=.86+.39*pow(abs(cos(seed+tick*1.37)),4.);
+    int steps=distance(a,b)>4.?32:16;
+    vector branch[]=channelpath(a,b,view,seed,jitter,0.,steps);
+    int line=stroke(src,1);
+    foreach(int j;vector pt;branch){
+        float t=float(j)/steps;
+        float tail=smooth(.79,1.,t);
+        knot(line,pt,dye,width*(1.-.41*t-.38*tail),amp*flash*(1.08-.14*t-.42*tail),0);
+    }
+    vector axis=normalize(b-a);
+    vector side=normalize(cross(axis,view));
+    float span=distance(a,b);
+    if(span<.68 || density<.01)return;
+    for(int k=0;k<3;k++){
+        float h=seed+19.173*k;
+        if(rand(h+31.)>density*(.91-.23*k))continue;
+        int j=int(steps*(.18+.26*k+.19*rand(h+7.)));
+        vector root=branch[j];
+        float s=dot(root-lerp(a,b,float(j)/steps),side)<0?-1.:1.;
+        vector dir=normalize(axis*(.46+rand(h+18.))+side*s*(.55+.86*rand(h+8.)));
+        vector end=root+dir*span*(.23+.33*rand(h+12.))*(1.-.14*k);
+        vector child[]=channelpath(root,end,view,h+61.,h+jitter,0.,8);
+        int sub=stroke(src,4);
+        foreach(int r;vector q;child){
+            float t=r/8.;
+            knot(sub,q,dye,width*(.56-.23*t-.18*pow(t,6.)),amp*flash*(.97-.51*pow(t,4.)),0);
+        }
+        if(k>0 || span<1.7 || rand(h+77.)>.59*density)continue;
+        vector tip=child[4]+span*.19*normalize(dir*.58+side*s+axis*.45);
+        vector hair[]=channelpath(child[4],tip,view,h+93.,jitter+99.,0.,4);
+        int subsub=stroke(src,5);
+        foreach(int r;vector q;hair){
+            knot(subsub,q,dye,width*(.36-.052*r),amp*flash*(.83-.083*r),0);
+        }
+    }
+}
+// A return path from a terminal to an actual conductor. Only the first
+// exposed surface takes the strike. Crawl stops at gaps between panels.
+function void terminal(int src; vector origin,target,view,dye; float width,amp,h,tick,phase,density) {
+    int prim;
+    vector uv;
+    float gap=xyzdist(1,target,prim,uv);
+    if(prim<0 || gap>4.2)return;
+    vector foot=primuv(1,"P",prim,uv);
+    float span=distance(foot,origin);
+    if(span<.82)return;
+    int steps=span>5.?32:16;
+    vector trace[]=channelpath(origin,foot,view,h,h+.93*tick,min(.22*span,1.5),steps);
+    int last=steps;
+    for(int k=1;k<=steps;k++){
+        vector hitpos;
+        int geo=intersect(1,trace[k-1],(trace[k]-trace[k-1])*1.002,hitpos,uv);
+        if(geo>=0){
+            foot=hitpos;
+            last=k;
+            break;
+        }
+    }
+    if(last<4 || distance(foot,origin)<.78)return;
+    int line=stroke(src,3);
+    for(int j=0;j<last;j++){
+        float flare=1.+.23*cos(j*2.91+h);
+        knot(line,trace[j],dye,width*(1.-.18*j/last),amp*flare,0);
+    }
+    vector approach=normalize(trace[last-1]-foot);
+    vector tangent=normalize(cross(approach,view));
+    vector crawl=normalize(tangent*(rand(h+5.)>.5?1.:-1.)+.33*normalize(foot-origin));
+    vector prev=foot;
+    for(int j=0;j<=9;j++){
+        float t=j/9.;
+        vector q=foot+crawl*t*(.49+1.23*phase)+approach*(rand(h+tick+j)-.5)*.36*sin(t*M_PI);
+        float d=xyzdist(1,q,prim,uv);
+        if(prim<0||d>.36)break;
+        vector p=primuv(1,"P",prim,uv);
+        if(distance(p,prev)>.42)break;
+        prev=p;
+        vector norm=prim_normal(1,prim,uv);
+        if(dot(norm,approach)<0)norm=-norm;
+        knot(line,p+norm*.017,dye,width*(.93-.76*t),amp*(1.65-1.49*t),1);
+    }
+    vector dir=normalize(foot-origin);
+    vector side=normalize(cross(dir,view));
+    for(int k=0;k<3;k++){
+        float seed=h+floor((tick+k)/2.)+34.39*k;
+        if(rand(seed+44.)>density*(1.-.16*k))continue;
+        int j=clamp(int((k+.32+.56*rand(seed))*last/3.),1,last-1);
+        vector pt=trace[j];
+        float signum=rand(seed+18.)>.5?1.:-1.;
+        vector v=normalize(dir*(.33+rand(seed+57.))+signum*side+set(0.,-.18,0.));
+        vector to=pt+v*distance(foot,origin)*(.17+.29*rand(seed+66.));
+        streamer(src,pt,to,view,dye,width*.46,amp*.91,seed,.73*density,tick);
+    }
+}
+// Follow a conducting hoop around the tank's radial axis. The first
+// leader crosses air, the next branch jumps off the lip to a nearby rail.
+function void hoop(int src; vector origin,radial,tangent,view,dye;
+                   float width,amp,h,phase,tick,density) {
+    float signum=rand(h+72.)>.5?1.:-1.;
+    vector center=radial*(17.35+(rand(h+4.)<.6?3.5:-3.5));
+    center.y=-6.2;
+    vector down=set(0.,-1.,0.);
+    int prim;
+    vector uv,foot;
+    vector path[];
+    for(int j=0;j<=18;j++){
+        float angle=signum*(.12+(.59+1.06*phase)*j/18.);
+        vector normal=cos(angle)*down+sin(angle)*tangent;
+        vector target=center+2.25*normal+radial*.082*sin(j*2.46+tick);
+        float gap=xyzdist(1,target,prim,uv);
+        if(prim<0 || gap>.16)break;
+        vector pos=primuv(1,"P",prim,uv)+.014*normal;
+        if(j>0 && distance(pos,path[-1])>.34)break;
+        append(path,pos);
+    }
+    if(len(path)<4 || distance(origin,path[0])<.48)return;
+    vector air[]=channelpath(origin,path[0],view,h,h+tick,.28,16);
+    int line=stroke(src,2);
+    for(int j=0;j<16;j++){
+        if(intersect(1,air[j],air[j+1]-air[j],foot,uv)>=0){
+            knot(line,foot,dye,width,amp*1.6,1);
+            return;
+        }
+        knot(line,air[j],dye,width*(1.-.022*j),amp,0);
+    }
+    foreach(int j;vector q;path){
+        float u=float(j)/len(path);
+        knot(line,q,dye,width*(.89-.56*u),amp*(1.8-1.45*u),1);
+    }
+    if(phase>.23){
+        vector target=path[-1]+radial*(rand(h+1.)>.5?2.7:-3.4)+tangent*signum*.43;
+        terminal(src,path[-1],target,view,dye,width*.71,amp*.83,h+48.,tick,phase,density);
+    }
+}
+
+// Very short subsequent strokes reuse a hot, ionised path. Their peaks
+// last one exposure each, unlike the longer envelope on the musical hit.
+function float stroke_power(float age,seed) {
+    float first=exp(-pow((age-.93)*1.54,2.));
+    float second=exp(-pow((age-3.05)*1.94,2.))*(.44+.5*rand(seed+26.));
+    float tail=rand(seed+12.)<.34 ? .65*exp(-pow((age-5.)*2.12,2.)) : 0.;
+    return max(first,max(second,tail));
+}
+
+int f=int(@Frame);
+float peak=chf("../CTRL/strike");
+float rate=max(.5,chf("../CTRL/redraw"));
+float gain=chf("../CTRL/deflection");
+float radius=chf("../CTRL/width")*.163;
+float grip=chf("../CTRL/surface");
+float corona=chf("../CTRL/corona");
+float density=chf("../CTRL/forks");
+float lift=chf("../CTRL/lift");
+float braid=chf("../CTRL/braid");
+float wall=chf("../CTRL/wall");
+float elapsed=f-peak;
+float hit=envelope(elapsed/30.);
+float charge=smooth(-6.5,-.7,elapsed)*(1.-smooth(1.,4.,elapsed));
+matrix cam=optransform("/obj/CAM_DISCHARGE");
+vector eye=set(0.,0.,0.)*cam;
+vector down=set(0.,-1.,0.);
+for(int i=0;i<6;i++){
+    vector root=point(2,"P",i), hub=point(2,"P",6);
+    vector socket,st;
+    if(intersect(1,root+1.8*down,-2.3*down,socket,st)>=0)
+        root=socket+.096*down;
+    vector dye=point(2,"Cd",i);
+    vector signal=point(2,"signal",i);
+    float reach=signal.y;
+    if(reach<.002 || signal.x<.01)continue;
+    vector radial=normalize(set(root.x,0.,root.z));
+    vector side=normalize(cross(radial,down));
+    vector axis=normalize(hub-root);
+    vector view=normalize(eye-lerp(root,hub,.5*reach));
+    float span=distance(root,hub);
+
+    // Distinct clocks. At the drum hit retain the paths grown during the
+    // rush, so the first post-flash exposure still shows the same stroke.
+    float age=f-point(2,"onset",i);
+    float duration=30./rate*(.81+.39*rand(i+8.));
+    float clock=(age+.63)/duration;
+    if(elapsed>=3.)clock=(elapsed-3.)/duration+.19*i+11.;
+    float cycle=floor(clock);
+    float life=frac(clock)*duration;
+    float burst=stroke_power(life,cycle+19.7*i);
+    if(elapsed>=-5.5 && elapsed<3.)cycle=8.;
+    float seed=i*981.33+cycle*7.89;
+    float tick=f+19*i;
+    float amount=max(max(burst,signal.z),max(hit,charge*.59));
+    float sustain=.23+.16*rand(seed+38.)+.065*cos(3.7*life);
+    float pulse=signal.x*(sustain+1.49*amount+1.24*hit);
+    float w=radius*(.61+.45*amount+.19*hit)*(.76+.24*sqrt(reach));
+    // Plasma breaks away from the shell in world space. Grow into a fixed
+    // full-length spine, instead of rescaling the entire bolt every frame.
+    float hand=rand(seed+8.)>.5?1.:-1.;
+    float a=.15+.14*rand(seed+23.);
+    float b=.39+.19*rand(seed+31.);
+    float c=.68+.13*rand(seed+83.);
+    float knots[]=array(0.,a,b,c,1.);
+    float swings[]=array(0.,hand*(.62+.68*rand(seed+12.)),
+                         -hand*(.24+.81*rand(seed+39.)),hand*(.15+.51*rand(seed+88.)),0.);
+    float sweep=gain*(1.44+1.7*rand(seed+74.));
+    float bow=lift*(1.92+2.71*rand(seed+55.));
+    vector pts[];
+    append(pts,root);
+    for(int k=0;k<4;k++){
+        float u=knots[k+1];
+        vector end=lerp(root,hub,u)+sweep*swings[k+1]*side
+                   +down*(bow*sin(M_PI*u)*(.7+.48*rand(seed+k)));
+        vector seg[]=channelpath(pts[-1],end,radial+down*1.6,seed+121.*k,seed+121.*k+.073*tick,0.,8);
+        for(int j=1;j<=8;j++){
+            vector p=seg[j];
+            float t=lerp(knots[k],u,j/8.);
+            p.y=min(p.y,lerp(root.y,hub.y,t)-lift*.8*sin(M_PI*t));
+            append(pts,p);
+        }
+    }
+    float stop=32.;
+    for(int k=0;k<4;k++)if(reach<knots[k+1]){
+        stop=8.*(k+(reach-knots[k])/(knots[k+1]-knots[k]));
+        break;
+    }
+    int n=clamp(int(ceil(stop)),1,32);
+    pts[n]=lerp(pts[n-1],pts[n],stop-(n-1));
+    vector tip=pts[n];
+    int mainline=stroke(i,0);
+    for(int j=0;j<=n;j++){
+        float t=j/32.;
+        float taper=reach>.998?1.:1.-.51*smooth(.78,1.,j/max(.01,stop));
+        float pinch=.96+.21*sin(t*21.+seed)+.18*(rand(seed+j)-.5);
+        float hot=1.+.38*exp(-pow((t-.38)*11.,2.))+.17*cos(j*2.74+seed);
+        if(j>0){
+            vector delta=pts[j]-pts[j-1];
+            float tooth=min(.19,.24*length(delta));
+            for(int m=1;m<=2;m++){
+                float h=seed+29.*j+5.27*m;
+                vector noise=rand(set(h,tick,58.))*2.-1.;
+                vector micro=side*(.63*(2.*rand(h)-1.)+.37*noise.x)+.62*noise.y*down;
+                knot(mainline,pts[j-1]+delta*(m/3.)+micro*tooth,dye,w*pinch*taper,pulse*hot*taper,0);
+            }
+        }
+        knot(mainline,pts[j],dye,w*pinch*taper,pulse*hot*taper,0);
+    }
+    // Some sections split across the air gap then reconnect. Keep the
+    // second channel dimmer so the main limb is always legible.
+    for(int k=0;k<2;k++){
+        float h=seed+57.*k;
+        int j=2+k*12+int(rand(h+94.)*5.);
+        int last=min(n,j+5+int(rand(h+6.)*9.));
+        if(last-j<4 || rand(h+78.)>braid*(.38+.48*amount-.32*k))continue;
+        vector split[]=channelpath(pts[j],pts[last],view,h+56.,h+tick,.34,16);
+        int line=stroke(i,6);
+        for(int r=0;r<=16;r++){
+            float t=r/16.;
+            float offset=sin(t*M_PI)*hand*(k==1?1.:-1.)*(.43+rand(h+24.));
+            vector p=lerp(split[r],pts[j+int(t*(last-j))],.16)+offset*side;
+            knot(line,p,dye,w*(.31+.21*sin(t*M_PI)),pulse*(.43+.34*rand(h+46.)),0);
+        }
+    }
+    // Dense streamers localised to two hot elbows, with clean stretches
+    // of bright core between them. Root positions stay on their parent.
+    for(int k=0;k<3;k++){
+        float h=seed+109.*k;
+        int elbow=clamp(4+10*k+int(rand(h+31.)*6.),1,30);
+        if(elbow>=n || rand(h+8.)>density*(.59+.33*amount+.19*charge))continue;
+        float signum=dot(pts[elbow]-lerp(root,hub,elbow/32.),side)<0?-1.:1.;
+        int count=1+int((1.1+2.4*amount+charge)*rand(h+11.));
+        for(int r=0;r<count;r++){
+            // Stagger pairs of exposures. Long forks keep their direction
+            // while tertiary hairs and the crests of the corona flicker.
+            float q=h+floor((tick+r)/2.)*1.771+r*19.;
+            int j=clamp(elbow+int(floor(rand(q)*5.))-2,1,n-1);
+            vector dir=normalize(axis*(rand(q+4.)*1.86-.31)+side*signum+down*(rand(q+32.)-.43)*1.37);
+            float len=(1.7+3.66*rand(q+73.))*(1.-.18*r);
+            if(r==0 && rand(q+88.)<.43){
+                len=min(7.4+3.7*rand(q+8.),span*reach*.54);
+                dir=normalize(axis*(.8+rand(q+17.))+side*signum+down*(rand(q+32.)-.5));
+            }
+            streamer(i,pts[j],pts[j]+dir*len,view,dye,w*(.41-.058*r),(signal.x*.27+pulse*.8)*(1.-.12*r),q,density,tick);
+        }
+    }
+    if(reach<.998 && n>=2){
+        for(int k=0;k<3;k++){
+            float h=tick+81.31*k;
+            if(rand(h+33.)>corona)continue;
+            vector dir=normalize(axis*.8+side*(k-1.)*1.54+down*(rand(h)-.5));
+            float dist=min(distance(tip,hub)*.65,(.42+rand(h+12.))*min(span*reach*.22,3.));
+            streamer(i,tip,tip+dir*dist,view,dye,w*.46,pulse*.78,h,density,tick);
+        }
+    }
+
+    // Flash over a tank band and short across the gap to a neighbouring
+    // fitting. A separate circuit jumps out to the chamber's recessed ports.
+    float phase=frac(clock);
+    if(n>3 && rand(seed+59.)<grip){
+        hoop(i,pts[min(n-1,4)],radial,side,view,dye,w*.62,pulse*.85,seed,phase,tick,density);
+    }
+    float wallclock=(f-3941+i*7.)/5.;
+    float wh=37.33*i+floor(wallclock)*17.11;
+    float wa=frac(wallclock);
+    if(wall>0. && rand(wh+38.)<wall*(.23+.28*charge+.12*hit)){
+        float angle=(rand(wh+13.)>.5?1.:-1.)*M_PI/12.;
+        vector port=26.68*(radial*cos(angle)+side*sin(angle));
+        port.y=-9.6-1.98*floor(rand(wh+83.)*3.);
+        float arc=signal.x*(.41+1.04*stroke_power(5.*wa,wh)+.69*charge);
+        terminal(i,root,port,view,dye,radius*(.39+.23*arc),arc,wh,tick,wa,density);
+    }
+    for(int k=0;k<4;k++){
+        int central=k>=2;
+        if(corona<=0. || (central && reach<.998))continue;
+        float cycle2=(f-3941+3.91*i+1.77*k)/(4.+floor(rand(set(i,k,13))*3.));
+        float t=frac(cycle2);
+        float h=374.137*i+41.37*k+floor(cycle2);
+        float chance=k==0?.95:k==1?.49:k==2?.76:.22;
+        if(rand(h+133.)>corona*(chance+.14*hit))continue;
+        float signum=k%2==0?1.:-1.;
+        vector start=root;
+        vector target=root+radial*(.3+2.9*rand(h+18.))
+                          +signum*side*(2.2+4.1*rand(h+42.));
+        if(central){
+            start=k==2?pts[24]:hub;
+            float angle=signum*M_PI/6.;
+            target=(radial*cos(angle)+side*sin(angle))*(3.9+3.7*rand(h+92.));
+            target.y=-14.55;
+        }
+        float surge=.28+.91*exp(-5.*t)+.38*stroke_power(t*5.,h);
+        float energy=signal.x*surge*(.38+.74*amount+.51*hit);
+        float width=w*(central?.46:.57)*(.88+.39*rand(h+84.));
+        terminal(i,start,target,view,dye,width,energy,h,tick,t,density);
+    }
+}

@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rainbow Factory · 镜头表</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#141619;color:#f6f5ee;font:15px/1.5 "Segoe UI","Microsoft YaHei",sans-serif}
+main{width:min(1320px,94%);margin:auto;padding:36px 0}
+header,nav,.bar,.links{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+header,.bar{justify-content:space-between}
+header{border-bottom:1px solid #3a3d40;padding-bottom:22px}
+h1,h2,p{margin:0}h1{font-size:clamp(26px,3vw,40px);letter-spacing:-1px}
+h2{font-size:22px}
+small,.timing,code,output{font:13px/1.65 Consolas,monospace;color:#aeb8bf}
+small{color:#f3be73;letter-spacing:2px;font-weight:bold}
+input,a,button{background:#24282d;border:1px solid #42474d;border-radius:6px;padding:8px 13px;color:inherit;font:inherit;text-decoration:none}
+button,a{cursor:pointer}a:hover,button:hover,:focus-visible{border-color:#f9c37a;color:#ffcd86}
+nav a:first-child{background:#f6c175;color:#201d19;border-color:transparent;font-weight:bold}
+.bar{margin:24px 0 18px}input{max-width:100%;width:290px}
+article{display:grid;grid-template-columns:156px minmax(180px,1fr) auto;gap:22px;align-items:center;padding:14px 0;border-top:1px solid #303439}
+article[hidden]{display:none}img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:5px;background:#25282d}
+.id{font:600 13px Consolas,monospace;color:#f6c175}
+.title{font-weight:650;font-size:18px;margin:4px 0}
+.links{gap:7px}.links a,.links button{padding:7px 11px;font-size:14px}
+.links a:nth-child(2){color:#a5dbd3}
+footer{color:#aeb8bf;font-size:13px;padding:22px 0;border-top:1px solid #3a3d40}
+output{display:block;overflow-wrap:anywhere}output:not(:empty){margin-top:8px}
+@media(max-width:1050px){article{grid-template-columns:150px 1fr;gap:10px 18px}.actions{grid-column:2}img{grid-row:1/3}}
+@media(max-width:650px){article{grid-template-columns:106px 1fr;gap:10px}.actions{grid-column:1/3}img{grid-row:1}.timing{font-size:11px}main{padding:18px 0}.title{font-size:16px}nav a{font-size:14px;padding:6px 9px}}
+</style>
+<main>
+<header><div><small>RAINBOW FACTORY　/　V13</small><h1>镜头表</h1></div>
+<nav>
+<a href="../delivery/master/Rainbow_Factory_Clean_1080p30.mp4">Clean 成片</a>
+<a href="../delivery/">交付目录</a><a href="../out/cover/delivery/">封面</a>
+<a href="../out/cycles/houdini/sets/">Houdini</a><a href="../out/match/">Match</a>
+<a href="../archive/">归档</a>
+</nav></header>
+<div class="bar"><h2 id="count"></h2><input type="search" placeholder="搜索编号、镜头名或帧号" aria-label="搜索镜头"></div>
+<section id="shots"></section>
+<footer>30 fps · 编号按时间排列，帧号从 0 开始，含首尾帧。预览使用已有的 Cycles 分段，有重叠的镜头会列出多个片段。<br>
+缩略图随仓库提供。工程、底图和预览需在本机恢复相应制作文件后使用。若浏览器提示下载工程，请使用“复制路径”并粘贴到 Blender 的打开窗口。</footer>
+</main>
+<script>
+const shots = [
+  ['title','片头机械字',465,533,498],
+  ['tower','长滚轴与机械光圈',1391,1931,1576],
+  ['hall','反应堆前厅',2586,2834,2687],
+  ['forge','锻造车间',2835,3367,3253],
+  ['feed','印刷机进料',3368,3462,3405],
+  ['inspection','印刷与质检',3486,3686,3610],
+  ['reactor','回收线与反应堆',3664,4477,4137],
+  ['arena','竞技场与仿星器',4538,5265,4836],
+  ['optics','光刻机与晶圆',5594,6171,5954],
+  ['compute','芯片与机房',6172,6640,6359]
+];
+const cuts=[0,465,534,1391,1932,2586,2835,3368,3463,3486,3664,3687,4035,4478,4538,5266,5594,6172,6641,6998];
+const pad=n=>String(n).padStart(5,'0');
+const time=f=>Math.floor(f/1800)+':'+String(Math.floor(f/30)%60).padStart(2,'0')+'.'+String(Math.round(f%30/30*100)).padStart(2,'0');
+const base='../out/cycles/';
+const rows=shots.map(([id,name,start,end,thumb],i)=>{
+  const key='SH'+String(10*(i+1)).padStart(3,'0'), path=base+'sets/'+id+'.blend';
+  const row=document.createElement('article');
+  row.innerHTML=`<img src="previews/${pad(thumb)}.jpg" alt="${name}">
+    <div><span class="id">${key}　${id}</span><p class="title">${name}</p>
+    <div class="timing">${time(start)} – ${time(end+1)}　·　${pad(start)}–${pad(end)}</div></div>
+    <div class="actions"><div class="links"></div><output></output></div>`;
+  const group=row.querySelector('.links');
+  function link(label,href){const a=document.createElement('a');a.href=href;a.textContent=label;a.title=href;group.append(a)}
+  link('工程',path);
+  link('底图',base+'plates/'+id+'/');
+  const parts=cuts.slice(0,-1).flatMap((f,j)=>f<=end && cuts[j+1]>start?[pad(f)+'-'+pad(cuts[j+1]-1)]:[]);
+  parts.forEach((range,j)=>link(parts.length===1?'预览':'预览 '+(j+1),base+'reels/'+range+'.mp4'));
+  link('试渲','../out/shots/'+key+'_'+id+'/');
+  link('校验',base+'qc/'+id+'-source.json');
+  if(id==='reactor')link('旋涡',base+'storm/RF_Storm_04050-04268.blend');
+  const b=document.createElement('button');
+  b.textContent='复制路径';
+  b.onclick=async()=>{
+    const url=new URL(path,location.href);
+    const text=url.protocol==='file:'?decodeURIComponent(url.pathname).replace(/^\/(?=[A-Z]:)/i,'').replaceAll('/','\\'):'out/cycles/sets/'+id+'.blend';
+    const out=row.querySelector('output');
+    try{await navigator.clipboard.writeText(text);out.textContent='已复制　'+text}
+    catch{out.textContent=text;const r=document.createRange();r.selectNodeContents(out);getSelection().removeAllRanges();getSelection().addRange(r)}
+  };
+  group.append(b);
+  document.querySelector('#shots').append(row);
+  return {row,key,id,name,start,end};
+});
+const input=document.querySelector('input');
+function filter(){
+  const q=input.value.trim().toLowerCase();
+  for(const s of rows){
+    const frame=/^\d+$/.test(q)&&Number(q)>=s.start&&Number(q)<=s.end;
+    s.row.hidden=!frame&&!(s.key+'_'+s.id+' '+s.name).toLowerCase().includes(q);
+  }
+  const n=rows.filter(s=>!s.row.hidden).length;
+  document.querySelector('#count').textContent=n?'正式镜头　'+n+' / '+rows.length:'没有匹配的镜头';
+}
+input.oninput=filter;filter();
+</script>
+</html>

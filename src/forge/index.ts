@@ -42,7 +42,7 @@ const marks=[
   [107.146,107.457,45.32,2.59,6.83, 43.72,2.59,1,0,48],
   [107.718,107.929,39.43,.05,7.12, 37.83,.05,1,0,48],
   [108.139,108.139,45.53,.5,5.86, 46.64,.05,1,0,43],
-  [108.56,108.56,47.62,-.35,5.92, 46.39,.05,1,0,42],
+  [108.493,108.56,47.62,-.35,5.92, 46.39,.05,1,0,42],
   [108.882,109.25,stampX,-1.45,12.16, stampX,.05,1,0,48],
   [109.555,109.999,stampX,4.74,9.59, stampX,4.74,1,0,48],
   [110.239,110.431,stampX,.27,9.59, stampX,.27,1,0,48],
@@ -51,7 +51,7 @@ const marks=[
   [111.667,112.054,stampX,.07,11.77, stampX,.07,1,0,48],
   [112.345,112.345,42.69,-.23,10.39,42,.03,1.86,.21,51],
 ];
-const strikes=[95.433,97.949,98.508,100.041,...jawStops,108.347,109.856,110.239,110.82,111.393];
+export const strikes=[95.433,97.949,98.508,100.041,...jawStops,108.347,109.856,110.239,110.82,111.393];
 function pose(cam:T.PerspectiveCamera,t:number,kick:number){
   const index=marks.findIndex(key=>key[0]>t);
   const a=marks[index<0?marks.length-1:Math.max(0,index-1)],b=marks[index]??a;
@@ -59,7 +59,15 @@ function pose(cam:T.PerspectiveCamera,t:number,kick:number){
   // Fast traverse, hydraulic brake, short damped stop. Only the mechanical
   // strokes overshoot, never the hand-off from the inspection cassette.
   const k=f*f*f*(10+f*(-15+6*f))+(a[0]<95?0:.033*sin(PI*ramp(.56,1,f)));
-  const axis=(i:number)=>a[i]+k*(b[i]-a[i]);
+  // Carry the cross-slide velocity through the pose shared by the two strokes.
+  const axis=(i:number)=>{
+    if(t>107.97&&t<108.36&&i===2){
+      const dt=t-108.139;
+      const w=ramp(107.97,108.126,t)*(1-ramp(108.18,108.36,t));
+      return (a[i]+k*(b[i]-a[i]))*(1-w)+(45.53+4.6*dt)*w;
+    }
+    return a[i]+k*(b[i]-a[i]);
+  };
   const age=t-strikes.reduce((last,hit)=>hit<=t?hit:last,0);
   const recoil=sin(65*age)*Math.exp(-age*16)*(t>111.38?1.5:1);
   cam.position.set(axis(2),axis(3)+.092*recoil,axis(4)+.127*recoil);
@@ -106,7 +114,7 @@ function mistTile(){
 let mist:HTMLCanvasElement|undefined;
 
 // Quench jets follow the die axis even while the camera banks past it.
-function vent(c:Ctx,cam:T.PerspectiveCamera,x:number,age:number,final:boolean){
+export function vent(c:Ctx,cam:T.PerspectiveCamera,x:number,age:number,final:boolean){
   const y=final?-1.13:0,z=final?3.91:1.13;
   const a=new T.Vector3(x,y,z).project(cam),b=new T.Vector3(x+1,y,z).project(cam);
   const dx=(b.x-a.x)*W/2,dy=(a.y-b.y)*H/2;

@@ -96,12 +96,17 @@ export function shutters(world:T.Group){
     return {leaves,bolt,at};
   });
   rails.finish();lock.finish();
+  const signal=new T.Mesh(new T.TorusGeometry(R+.15,.056,8,144),new T.MeshBasicMaterial({color:white}));
+  signal.rotation.x=PI/2;signal.position.y=deck+.138;world.add(signal);
   return (t:number)=>{
     const wind=ramp(134.43,134.865,t),seat=ramp(136.57,136.769,t);
     rotor.rotation.y=-.54*wind+.024*ramp(134.865,134.96,t)+.128*seat;
-    sectors.forEach(({leaves,bolt,at})=>{
+    const light=Math.max(...[129.268,135.805].map(at=>Math.exp(-Math.abs(t-at)*13)));
+    signal.visible=light>.03;signal.material.color.set(white).multiplyScalar(1.75*light);
+    sectors.forEach(({leaves,bolt,at},i)=>{
       const age=t-at;
-      bolt.position.z=1.43*ramp(-.164,0,age);
+      const unlock=i%2?135.42:135.229;
+      bolt.position.z=.84*ramp(unlock-.094,unlock,t)+.59*ramp(-.087,.025,age);
       leaves.forEach((leaf,j)=>{
         // Three separate guide heights. The nose travels farthest, under both
         // wider leaves; the outer shoe stops first, visible through the grating.

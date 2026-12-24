@@ -3,9 +3,9 @@ import type { Ctx } from './draw';
 import { LINES } from './data';
 import { rhythm } from './rhythm';
 import { flightRenderer } from './starFlight';
-import { candy, cityBank, citySky, cloudCity, letters, star } from './storybook';
-import { crown, crownY, plates } from './cloudsdale';
-import { temple } from './temple';
+import { candy, cityBank, citySky, cloudCity, letters, star } from './scenes/storybook';
+import { crown, crownY, plates } from './scenes/cloudsdale';
+import { temple } from './scenes/temple';
 import { H, W, ease, hash2, lerp, smooth } from './util';
 
 const focal=1200, tau=Math.PI*2, cream='#fff7dc', plum='#46284e';

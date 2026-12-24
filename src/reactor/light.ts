@@ -3,6 +3,8 @@ import type { rhythm } from '../rhythm';
 import { PI, tau, cos, sin, mod, ramp, silk } from '../sugar/design';
 import { deck } from './approach';
 import { releases } from './hatch';
+import { tankPulse } from './launch';
+import launch from './launch.json';
 import { tankAxis, tankHeight, tankRadius, mouthRadius } from './layout';
 import { ceramic, coal, ice, iron, kit, steel, warm, white } from './works';
 
@@ -75,18 +77,17 @@ function shafts(world:T.Scene){
   };
 }
 
-// Narrow slots first, then the light reaches the gallery. The last two
-// stations have lost their colour by the time the roof lights go out.
+// Narrow slots first, then all six colours reach the gallery.
 function spill(world:T.Scene){
   const slots=releases.map((at,i)=>{
-    const angle=tankAxis(i),tint=i<4?silk[i]:'#acbbc0';
+    const angle=tankAxis(i),tint=silk[i];
     const blade=new T.Mesh(new T.BoxGeometry(.085,.018,8.98),
       new T.MeshBasicMaterial({color:tint,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
     blade.rotation.y=angle;blade.position.set(5.08*sin(angle),deck-.008,5.08*cos(angle));
     world.add(blade);return {at,blade};
   });
-  const lamps=[0,1,2,3].map(i=>{
-    const lamp=new T.PointLight(silk[i],0,36,1.16);world.add(lamp);return lamp;
+  const lamps=silk.map(tint=>{
+    const lamp=new T.PointLight(tint,0,36,1.16);world.add(lamp);return lamp;
   });
   return (t:number,open:number,flash:number)=>{
     slots.forEach(({at,blade},i)=>{
@@ -95,9 +96,9 @@ function spill(world:T.Scene){
       blade.visible=power>0;blade.material.opacity=power;
     });
     lamps.forEach((lamp,i)=>{
-      const a=i*PI/2-.68-(t-137)*1.58;
+      const a=i*tau/lamps.length-.68-(t-137)*1.58;
       lamp.position.set(9.65*sin(a),10.31+2.5*flash,9.65*cos(a));
-      lamp.intensity=14*open+53*flash;
+      lamp.intensity=(14*open+53*flash)*4/lamps.length;
     });
   };
 }
@@ -110,7 +111,6 @@ export function reactorLights(world:T.Scene){
   const spokes=silk.map((colour,i)=>{
     const a=tankAxis(i),marker=tankRadius+3.51,r=mouthRadius-.6;
     return {tank:flare(colour,10,marker*sin(a),tankHeight-2.32,marker*cos(a)),
-      runner:flare(colour,6.8,sin(a),tankHeight-2.72,cos(a)),
       seal:flare(colour,9,r*sin(a),deck+.41,r*cos(a))};
   });
   const bounce=new T.PointLight(0x55edff,100,25),fill=new T.DirectionalLight(0xe0edff,0);
@@ -132,10 +132,10 @@ export function reactorLights(world:T.Scene){
     mouth(open*(.09+.12*r.kick+.1*r.snare)+.56*flash);
     beams(t,.61*open*(.63+.38*r.kick+.32*r.snare)+.76*flash);
     bed(.26*ramp(142.36,143.09,t)*(1-ramp(144,145.2,t))*(.42+r.kick));
-    spokes.forEach(({tank,runner,seal},i)=>{
-      const phase=mod((t-132.345)/.769,1);
-      tank(low*(.49+.42*r.kick+.19*cos(phase*tau)));
-      runner(low*.81*sin(PI*phase),tankRadius+3.51-13.3*phase);
+    spokes.forEach(({tank,seal},i)=>{
+      const phase=mod((t-launch.strike)/.769,1);
+      const {gain,pulse}=tankPulse(i,t);
+      tank(low*(.32+.21*gain+.65*pulse+.22*r.kick+.1*cos(phase*tau)));
       const age=t-releases[i];
       seal(.32*open+.49*ramp(134.69,134.848,t)*(1-ramp(.11,.38,age))+.5*Math.exp(-((age*16)**2)));
     });

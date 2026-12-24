@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { node, machining, black, oxide, steel, nickel, porcelain, copper, aqua } from '../machining';
+import { node, machining, black, oxide, steel, nickel, porcelain, copper, aqua } from '../studio/machining';
 import { cos, sin, tau, ramp } from '../sugar/design';
 
 // The ring carries the sockets. The diagonal locating fingers stay attached

@@ -1,6 +1,6 @@
 import * as T from 'three';
 import type { Ctx } from '../draw';
-import { node } from '../machining';
+import { node } from '../studio/machining';
 import { paperCity } from '../paperCity';
 import { H, W, hash2 } from '../util';
 import { cos, PI, ramp, sin, tau } from './design';

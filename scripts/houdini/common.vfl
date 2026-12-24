@@ -1,0 +1,24 @@
+// Scene units are Y up. The frame number is shared with the edit.
+function float sat(float x){return clamp(x,0.0,1.0);}
+function float pulse(float x){return exp(-x*x);}
+function vector dye(int k){
+    vector ink[]=array(set(1.,.032,.075),set(1.,.23,.019),set(1.,.79,.085),
+                       set(.016,1.,.52),set(.025,.33,1.),set(.42,.081,1.));
+    return ink[(k+24)%6];
+}
+function vector spectral(float u){
+    float x=clamp(6*u-.5,0.,4.999);
+    return lerp(dye(int(x)),dye(int(x)+1),smooth(.16,.84,frac(x)));
+}
+float t=@Frame/30.;
+int row=int(@Frame+.5)-RF_FIRST;
+int k=int(f@stream);
+float s=f@arc;
+int id=int(f@strand);
+vector a=v@seed;
+vector b=v@dice;
+float A=1.;
+float W=1.;
+vector col=1.;
+float gain=chf("../CTRL/brightness")*chi(sprintf("../CTRL/pass%d",k));
+float weight=chf("../CTRL/weight");

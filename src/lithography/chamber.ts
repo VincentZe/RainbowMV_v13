@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { machining, node, castings, black, oxide, steel, nickel, porcelain } from '../machining';
+import { machining, node, castings, black, oxide, steel, nickel, porcelain } from '../studio/machining';
 import { tau, cos, sin } from '../sugar/design';
 import { normals, path, radii, slit } from './path';
 

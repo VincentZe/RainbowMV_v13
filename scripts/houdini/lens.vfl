@@ -1,0 +1,90 @@
+// The glass faces +X. Advance to the ring, then let each group of
+// mounting points feed a travelling fork and a spray of glassy particles.
+float t0=t-187.83;
+float time=t0*chf("../CTRL/velocity");
+float breakout=chf("../CTRL/shatter");
+float ripple=chf("../CTRL/ripple");
+float tau=6.283185307;
+float age=time/.152;
+float life=smooth(0.,.024,time)*(1.-smooth(.498,.735,t0));
+float radius=0.;
+float angle=0.;
+float height=.0;
+float white=0.;
+if(k==0){
+    // Coaxial ripples climb the entrance glass, thinning at their edges.
+    angle=tau*s;
+    float q=age-.017*id;
+    float lead=1.-pow(1.-sat(q),1.38);
+    float frill=sin(11.*angle+22.*time)+.6*sin(29.*angle-42.*time)+.4*sin(46.*angle);
+    radius=.22+1.366*lead+(a.y-.5)*.073*(1.-lead);
+    radius+=ripple*.009*frill+.004*(id-5);
+    float stop=1.-smooth(1.,1.44,q);
+    float caustic=pow(.5+.5*cos(12.*angle-2.85),8.);
+    height=.071+.094*sin(3.14159*lead)+.009*frill;
+    W=id==0?.023:.003+.0037*a.z;
+    A=stop*sat(q*9.)*(id==0?2.57:.19+.67*pow(a.y,2.))*(.85+.48*caustic);
+    white=id==0?.46:.12+.19*sin(5.*angle+18.*time);
+}else if(k==1){
+    // Fragments of a trailing, folded caustic across the glass.
+    float q=age-.075-.41*a.y;
+    float lead=1.-pow(1.-sat(q),1.51);
+    angle=tau*b.x+(.059+.69*a.x)*s+time*(a.z-.5);
+    radius=.19+1.366*lead+.089*(b.y-.33);
+    radius+=ripple*.021*noise(set(angle*16.,b.x*37.,time*21.));
+    height=.073+.195*lead*(1.-lead)+.049*sin(5.*angle+time*9.);
+    W=.0015+.0051*b.y;
+    A=smooth(.0,.35,q)*(1.-smooth(.91,1.93,q))*sin(3.14159*s)*.69;
+    white=b.z*.65;
+}else{
+    int gate=id%12;
+    float hit=.114+.048*rand(7.*gate+4.);
+    float delay=k==3?.072*a.x:.1*a.x;
+    // Sample the cage at the instant of ejection. A detached spark then
+    // retains that heading, while the clamps continue their ratchet.
+    float launch=(hit+delay)/max(.01,chf("../CTRL/velocity"));
+    float arm=.53*smooth(-.018,.08,launch)+.28*smooth(.104,.178,launch)+.19*smooth(.231,.312,launch);
+    float anchor=gate*tau/12.+.34*arm-.83*smooth(.39,.86,launch);
+    float elapsed=time-hit-delay;
+    float push=elapsed/max(.18,.248+.211*b.z);
+    float facing=b.x<.5?-1.:1.;
+    float flight=sat(push);
+    float envelope=smooth(0.,.049,push)*(1.-smooth(.29,1.03,push));
+    if(k==2){
+        float q=sat((time-hit)*2.52);
+        float step=sat(8.*(elapsed-.036*s));
+        angle=anchor+facing*s*(.085+.55*q+.024*a.y)*step+.056*(a.z-.5);
+        float turbulence=anoise(set(13.*angle,22.*time,b.z*17.));
+        radius=1.568+.053*a.y+.058*ripple*turbulence+.062*sin(11.*s+time*23.+b.z*3.);
+        height=.105+.14*step+.136*flight+.045*cos(7.*s+3.*a.y);
+        W=.002+.007*b.y;
+        A=step*envelope*(.48+.9*b.z)*pow(max(0.,sin(3.14159*s)),.5);
+        white=.43+.34*a.x;
+    }else if(k==3){
+        float x=sat(push+(s-1.)*(.009+.132*pow(a.z,2.)));
+        angle=anchor+.19*(b.y-.5)+facing*.43*x*a.y;
+        radius=1.517+.099*a.y+x*(.18+2.24*pow(b.y,3.))*breakout;
+        height=.13+x*(.27+3.*pow(b.x,3.))*breakout-.24*x*x;
+        W=.0011+.0081*pow(a.y,3.)*(.39+.83*s);
+        A=envelope*(.17+.97*s*s)*(.46+.98*a.y);
+        white=.089+.61*b.x;
+    }else{
+        // Two wavefronts shear off in the direction of the incoming beam.
+        float x=sat(push-.11*(1.-s));
+        angle=anchor+.112*(a.z-.5)+.26*x*facing;
+        radius=1.5+.052*a.y+.31*x+breakout*.71*x*x;
+        height=.12+(.91+1.25*b.y)*x-.27*(1.-s)*smooth(.0,.3,x);
+        vector torn=curlnoise(set(radius*3.,5.*angle+4.*a.z,s*2.18-time*5.));
+        height+=ripple*torn.y*.012;
+        radius+=ripple*torn.x*.019;
+        W=.002+.0036*pow(a.z,3.);
+        A=envelope*(.37+.74*s)*(.16+.75*b.x);
+        white=.27;
+    }
+}
+@P=set(13.75+height,7.6+cos(angle)*radius,sin(angle)*radius);
+float spectraloffset=.5-.48*cos(angle)-.13*sin(angle);
+vector tone=lerp(spectral(spectraloffset),set(.34,.27,1.),.23);
+@Cd=lerp(tone,set(.96,.97,1.),sat(white));
+f@width=max(.00001,W*weight);
+f@Alpha=max(0.,A*life*gain);

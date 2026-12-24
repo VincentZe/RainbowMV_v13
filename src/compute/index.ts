@@ -9,14 +9,14 @@ import { chipX,chipY,chipZ } from './package';
 import { server } from './tray';
 import { hall } from './hall';
 import { line,works } from './works';
-import { node } from '../machining';
+import { node } from '../studio/machining';
 
 // Music time -> mechanism time. Speed through the fit and cover strokes,
 // then return to 1:1 as the doors close. Interpolate the rate at each cut.
 const beats=[[handover,handover],[206.708,207.285],[207.285,208.434],
   [207.656,209.205],[208.229,210.46],[209.205,212.258],[209.96,213.024],
   [211.29,214.377],[212.258,215.335],[214.377,217.639],[215.335,218.633],[216.335,219.633],[217.335,220.633]];
-function mechanism(time:number){
+export function mechanism(time:number){
   const i=beats.findIndex(k=>time<=k[0]);
   if(time>=216.335)return time+3.298;
   if(i===0)return handover;
@@ -27,7 +27,7 @@ function interpolate(keys:number[][],i:number,time:number,j:number,log=false){
   const dt=b[0]-a[0],u=(time-a[0])/dt;
   const get=(p:number[])=>log?Math.log(p[j]):p[j];
   const s=get(b)-get(a),prev=get(a)-get(before),next=get(after)-get(b);
-  const m=prev*s<=0?0:Math.sign(s)*Math.min(1.8*Math.abs(s),Math.abs(prev+s)*dt/(b[0]-before[0]));
+  const m=i===1?s:prev*s<=0?0:Math.sign(s)*Math.min(1.8*Math.abs(s),Math.abs(prev+s)*dt/(b[0]-before[0]));
   const n=next*s<=0?0:Math.sign(s)*Math.min(1.8*Math.abs(s),Math.abs(s+next)*dt/(after[0]-a[0]));
   return lerp(get(a),get(b),u*u*(3-2*u))+u*(1-u)*(m*(1-u)-n*u);
 }
@@ -36,9 +36,9 @@ function interpolate(keys:number[][],i:number,time:number,j:number,log=false){
 // Interpolate distance logarithmically through the three changes of scale.
 const shots=[
   [handover,chipX,chipY,chipZ+1.02,.74/dieWidth,89.999,0,0,40],
-  [205.94,chipX,chipY,chipZ+1.02,1.23,81,-6,-.045,40],
-  [206.136,chipX,chipY,chipZ+1.02,1.51,66,-12,-.106,40],
-  [206.515,chipX,chipY,chipZ+1.02,3.58,43,-25,-.091,43],
+  [205.94,chipX,chipY,chipZ+1.02,1.31,81,-2,-.026,40],
+  [206.136,chipX,chipY,chipZ+1.02,1.77,66,-6,-.061,40],
+  [206.515,chipX,chipY,chipZ+1.02,3.58,43,-15,-.087,43],
   [206.884,chipX,chipY,chipZ+1.02,4.14,49,-12,.021,41],
   [207.285,chipX,chipY,chipZ,5.04,52,3,.049,44],
   [207.862,-.65,2.64,.54,10.17,64,28,.086,46],
@@ -51,13 +51,13 @@ const shots=[
   [214.377,0,-2.92,1.19,18.14,10,-31,-.055,49],
   [214.756,0,-4.74,.62,14.72,6,-22,-.036,48],
   [215.335,0,8,.58,12.67,2,-8,0,45],
-  [216.099,0,8,1.31,27.5,3,4,.047,53],
-  [216.865,0,8,.6,48.32,-3.9,2,0,55],
-  [217.639,0,8,1.6,69.2,-6.7,-1,-.045,58],
-  [218.633,0,8,.71,113,-.8,0,.012,61],
+  [216.099,0,8,.42,27.5,.4,3,.022,53],
+  [216.865,0,8,-.9,48.32,-.8,1.4,0,55],
+  [217.639,0,8,-2.15,69.2,-1.4,-.35,-.012,58],
+  [218.633,0,8,-3.33,113,-.95,0,0,61],
   // Drop to the temple threshold, then let the columns pass either side
   // before the pull accelerates to the matching white-city elevation.
-  [219.397,0,8,-3.75,157,-.9,0,.006,66],
+  [219.397,0,8,-4.7,157,-.68,0,0,66],
   [220.163,0,8,-6.8,190,-.26,0,0,67],
   [220.533,0,8,-7.45,210,-.55,0,0,64],
   [220.937,0,8,-6.83,249,-.94,.37,.007,59],

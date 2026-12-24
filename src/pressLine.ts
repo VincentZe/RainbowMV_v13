@@ -2,10 +2,10 @@ import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { type Ctx, fillBg } from './draw';
 import { land, rhythm } from './rhythm';
-import { cross, ink, micro, paper, six, tau, type } from './spectrum';
-import { swatch } from './registration';
+import { paper, six, tau, type } from './spectrum';
+import { arcPrint, barPrint, swatch } from './core/registration';
 import { inspection } from './return/inspection';
-import { dock, inspectionStart, paperTravel, paperView, transfer } from './return/path';
+import { arcY, dock, inspectionStart, paperTravel, paperView, transfer, unitX, unitY } from './return/path';
 import { reactor, returnPose } from './reactor';
 import { smooth, W, H } from './util';
 
@@ -16,18 +16,9 @@ const half = Math.PI / 2;
 
 function proof(c: Ctx, rows: number) {
   fillBg(c, paper);
-  if (rows===2) {
-    c.save();c.translate(960,540);c.scale(1.48,1.29);swatch(c,13,true);c.restore();return;
-  }
-  for (const x of [78, W - 78]) for (const y of [76, H - 76]) cross(c, x, y, 28, ink);
-  if (rows > 0) for(let i=0;i<5;i++) {
-    c.beginPath();c.arc(960,725,566-i*77,Math.PI,tau);c.strokeStyle=six[i];c.lineWidth=76;c.stroke();
-  }
-  micro(c, 'RF   /   13', 293, 1001, ink, 42);
-  for (let i = 0; i < 93; i++) {
-    c.fillStyle = ink; c.fillRect(482 + 11 * i, 978, i % 4 ? 4 : 8, i % 6 ? 27 : 45);
-  }
-  micro(c, '01', 1710, 1001, ink, 44);
+  c.save(); c.translate(W/2,H/2); c.scale(unitX*W/8,unitY*H/4.5);
+  swatch(c,13,true,rows);
+  c.restore();
 }
 
 function surface(draw: (c: Ctx) => void, w = W, h = H) {
@@ -57,7 +48,7 @@ function makeLine() {
   function finish(col: string) {
     if (!materials.has(col)) materials.set(col, col === cyan || six.includes(col)
       ? new T.MeshBasicMaterial({ color: col })
-      : new T.MeshStandardMaterial({ color: col, roughness: col === alloy ? 0.32 : 0.59, metalness: col === alloy ? 0.45 : 0.13 }));
+      : new T.MeshStandardMaterial({ color: col, roughness: col===alloy?.26:col===steel?.37:col===amber?.32:.52, metalness: col===alloy?.84:col===steel?.73:col===dark?.48:.08 }));
     return materials.get(col)!;
   }
   function group(parent: T.Object3D, x: number, y: number, z: number) {
@@ -173,24 +164,79 @@ function makeLine() {
     return { lift, map, pos: geo.getAttribute('position') };
   });
 
-  const heads = [0, 1].map(i => {
-    const head = group(bed, 0, 0, i ? 0.86 : -0.85);
-    box(head, 0, 0.19, 0, 7.81, 0.27, 1.64, black, 0.065);
-    box(head, 0, 0.52, 0, 8.08, 0.62, 1.57, i ? amber : ceramic, 0.11);
-    box(head, 0, 0.845, 0, 7.8, 0.09, 0.96, dark, 0.035);
-    badge(head, i ? '02   /   KEY' : '01   /   INK', 0, 0.899, 0, 3.06, 0.655, true);
-    for (const s of [-1, 1]) {
-      shaft(head, 3.29 * s, 1.13, 0, 0.53, 0.54, steel, 'y');
-      shaft(head, 3.29 * s, 1.75, 0, 0.33, 0.86, alloy, 'y');
-      shaft(head, 3.29 * s, 2.23, 0, 0.41, 0.28, dark, 'y');
-      shaft(head, 3.29 * s, 2.38, 0, 0.24, 0.03, cyan, 'y');
-      for (let j = 0; j < 5; j++) box(head, s * (1.86 + j * 0.168), 0.91, 0, 0.073, 0.017, 0.72, amber).rotation.y = 0.33;
-    }
-    return head;
-  });
+  // The contact faces and the printed UVs are in the same paper coordinates.
+  // Their local y=0 is the point of contact, including the rubber pads.
+  const { radius, stroke, pitch } = arcPrint;
+  const outer=radius+stroke/2, inner=radius-5*pitch-stroke/2;
+  // A fixed casting rides on a rotary bearing. Only the six sliding shoes
+  // telescope as the radial span shortens near the top of the ellipse.
+  const centre=(outer+inner)/2, brush=group(bed,0,0,0);
+  const shoes=group(brush,0,0,0);
+  for(let j=0;j<6;j++){
+    const x=(radius-j*pitch-centre)*unitX;
+    box(shoes,x,.045,0,stroke*unitX,.09,.123,black,.007).name='Brush | pad '+(j+1);
+    box(shoes,x,.118,0,stroke*unitX-.018,.068,.21,alloy,.01);
+    box(shoes,x,.155,0,stroke*unitX-.052,.014,.235,j===5?steel:six[j],.005);
+  }
+  box(brush,0,.203,0,2.36,.097,.27,dark,.02);
+  box(brush,0,.344,0,2.43,.2,.38,ceramic,.044);
+  box(brush,0,.446,0,2.19,.056,.295,steel,.018);
+  for(const s of [-1,1]){
+    box(brush,1.165*s,.347,0,.11,.215,.39,amber,.026);
+    for(let j=0;j<4;j++)
+      box(brush,s*(.51+.125*j),.482,0,.062,.019,.218,alloy).rotation.y=s*.28;
+    shaft(brush,s*1.029,.482,0,.048,.024,black,'y');
+  }
+  const bearing=group(brush,0,0,0);
+  shaft(bearing,0,.512,0,.249,.16,dark,'y');
+  shaft(bearing,0,.611,0,.208,.075,amber,'y');
+  shaft(bearing,0,.864,0,.136,.44,alloy,'y');
+  shaft(bearing,0,1.11,0,.198,.125,steel,'y');
+  shaft(bearing,0,1.18,0,.153,.022,black,'y');
+  shaft(bearing,0,1.195,0,.094,.012,cyan,'y');
+  const barWidth=(barPrint.pitch*5+barPrint.w)*unitX;
+  const barX=barPrint.x*unitX+barWidth/2;
+  const keyHead=group(bed,barX,0,(barPrint.y+barPrint.h/2)*unitY);
+  for(let j=0;j<6;j++){
+    const x=(j-2.5)*barPrint.pitch*unitX;
+    box(keyHead,x,.055,0,barPrint.w*unitX,.11,barPrint.h*unitY,black,.008).name='Die 02 | block '+(j+1);
+    box(keyHead,x,.156,0,barPrint.w*unitX,.092,barPrint.h*unitY,alloy,.014);
+  }
+  box(keyHead,0,.383,0,barWidth+.09,.37,.57,amber,.049);
+  box(keyHead,0,.6,0,barWidth-.13,.078,.46,dark,.026);
+  badge(keyHead,'02   /   KEY',0,.643,0,2.05,.426,true);
+  for(const s of [-1,1]){
+    const x=s*2.68;
+    shaft(keyHead,x,.752,0,.236,.24,steel,'y');
+    shaft(keyHead,x,1.167,0,.156,.6,alloy,'y');
+    shaft(keyHead,x,1.567,0,.203,.2,dark,'y');
+    shaft(keyHead,x,1.674,0,.127,.026,cyan,'y');
+    for(let j=0;j<4;j++)
+      box(keyHead,s*(1.64+j*.12),.652,0,.053,.017,.34,amber).rotation.y=.33;
+  }
   const sheet = group(bed, 0, 0.1, 0);
   const fronts = [0, 1, 2].map(i => surface(c => proof(c, i)));
-  const face = new T.MeshBasicMaterial({ map: fronts[0], fog: false });
+  // A signed distance on the sheet controls where the trailing ink ends.
+  // Export the exact same moving boundary with the Cycles material.
+  const brushPlane=new T.Vector3(0,0,-1);
+  const face=new T.ShaderMaterial({
+    uniforms:{
+      stock:{value:fronts[0]},pigment:{value:fronts[1]},proof:{value:fronts[2]},
+      brushPlane:{value:brushPlane},keyDown:{value:0},
+    },
+    vertexShader:`varying vec2 st;
+      void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`varying vec2 st;
+      uniform sampler2D stock,pigment,proof;
+      uniform vec3 brushPlane;
+      uniform float keyDown;
+      void main(){
+        float d=dot(brushPlane,vec3(st,1.));
+        vec4 ink=mix(texture2D(stock,st),texture2D(pigment,st),smoothstep(-.003,.003,d));
+        gl_FragColor=mix(ink,texture2D(proof,st),keyDown);
+        #include <colorspace_fragment>
+      }`,
+  });
   const check=inspection(world,fronts[2]);
   const page = new T.PlaneGeometry(8, 4.5);
   solid(sheet, page, face, 0, 0.016, 0).rotation.x = -half;
@@ -226,13 +272,22 @@ function makeLine() {
       pos.needsUpdate = true;
     });
     const send = smooth((t-117.78)/.74);
-    const drop = [116.964,117.718];
-    heads.forEach((head, i) => {
-      const d = t - drop[i], retract = smooth((d - 0.02) / 0.44);
-      head.position.y = 0.072 + 1.74 * (1 - land(d, 0.247)) + 0.89 * retract;
-      head.position.x = (i ? 1 : -1) * 10.1 * retract;
-    });
-    face.map = fronts[Number(t >= drop[0] - 0.012) + Number(t >= drop[1] - 0.012)];
+    const age=t-116.964, sweepDuration=.51, end=age-sweepDuration;
+    const turn=Math.PI*smooth(age/sweepDuration);
+    const dx=-Math.cos(turn)*unitX, dz=-Math.sin(turn)*unitY;
+    const enter=1-smooth(1+age/.235), exit=smooth((end-.035)/.295);
+    brush.position.set(centre*dx-6*enter+6*exit,.116+1.12*enter+1.27*smooth(end/.156),
+      -arcY+centre*dz-1.55*exit);
+    brush.rotation.y=Math.atan2(-dz,dx);
+    // Normal to the physical edge through the rainbow's centre in paper UV.
+    const span=Math.hypot(dx,dz), nx=dz/span, nz=-dx/span;
+    shoes.scale.x=span/unitX;
+    if(age<=0||end>=0)brushPlane.set(0,0,end>=0?1:-1);
+    else brushPlane.set(8*nx,-4.5*nz,-4*nx+(2.25+arcY)*nz);
+    const d=t-117.718;
+    keyHead.position.y=.116+1.12*(1-smooth(1+d/.152))+.91*smooth((d-.038)/.158);
+    keyHead.position.x=barX-9*(1-smooth((t-117.322)/.288))+10.1*smooth((d-.091)/.356);
+    face.uniforms.keyDown.value=Number(d>=0);
     const pageZ=dock-paperTravel(t);
     sheet.position.set(0,.1,pageZ-bed.position.z);
     function aim(x: number, y: number, z: number, tx: number, ty: number, tz: number, roll: number) {
@@ -255,13 +310,19 @@ function makeLine() {
       const u = smooth((t-113.891)/1.537);
       cam.up.set(0,0,-1);
       aim(1.38+5.41*u,8.82-2.77*u,0.52+3.66*u, 0.94+6.5*u, 0.8+1.55*u,-1.23+0.63*u,0.15-0.43*u+0.03*kick);
-    } else if (t < 116.83) {
+    } else if (t < 116.704) {
       const u = (t-116.182)/.648;
       aim(-3.58 + 2.4 * u, 1.88 + 2.93 * u, -2.8 - 3.65 * u, 0, 0.42, -6.42 - 4.57 * u, 0.15 - 0.26 * u);
     } else {
+      const u=(t-116.182)/.648;
+      aim(-3.58+2.4*u,1.88+2.93*u,-2.8-3.65*u,0,.42,-6.42-4.57*u,.15-.26*u);
+      const from=cam.position.clone(),rotation=cam.quaternion.clone();
+      const blend=smooth((t-116.704)/.26);
       cam.up.set(0, 0, -1);
       const crane=smooth((t-116.83)/1.55);
       aim(2.28*(1-crane),8.2-.22*kick-.62*send,pageZ+3.68-3.67*crane,0,.1,pageZ,-.13+.23*crane);
+      cam.position.lerp(from,1-blend);
+      cam.quaternion.slerp(rotation,1-blend);
     }
     rim.color.set('#72eaff').lerp(new T.Color('#ff4025'),buckle);
     rim.intensity = 1.92 + 1.23 * bass + 0.52 * hat + 4*buckle*kick;

@@ -1,0 +1,24 @@
+// Segmented accelerator around the common world Z axis
+int arch=int(f@arch);
+int seg=int(f@seg);
+int part=int(f@part);
+float step=flow*.178;
+float slot=arch+floor(step);
+float z=9.-(arch-frac(step))*5.7;
+float a=tau*(seg+.025+v@local.x*.95)/72.+sin(.48*slot)*.45;
+float s=v@local.y;
+float r=10.95+.34*cos(7.*a+.41*slot);
+float width=lerp(f@low,f@high,s);
+float offset=part==0?0.:part==1?-4.7*s:part==6?-1.87*s:.029;
+float band=pow(.5+.5*sin(7.*a+.73*slot),3.);
+float phase=rand(slot*117.+seg);
+float level=chf("../CTRL/shell")*(.31+.24*band+.56*phase)*(.72+hit*.28)*(1.-smooth(26.,83.,-z));
+vector c=set(.073,.091,.164);
+if(part==1)c*=.19+.34*s;
+if(part==2)c*=.19;
+if(part==3)c=seg%9==0?set(1.3,.58,.17):c*1.51;
+if(part==4)c=seg%9==0||seg%9==1?set(1.,.46,.11):c*.38;
+if(part==5)c=dye(frac((seg+14.)/72.))*(.43+.46*band);
+if(part==6)c*=.38;
+@P=set((r+width)*cos(a),(r+width)*sin(a),z+offset);
+@Cd=night+level*c*(1.-smooth(9.,16.,z));

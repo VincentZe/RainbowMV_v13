@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>Rainbow Factory · Cycles 特效测试</title>
+<style>
+*{box-sizing:border-box}
+body{background:#0d1014;color:#e7ecf1;font:14px/1.5 "Microsoft YaHei",sans-serif;margin:0}
+main{width:min(96vw,1920px,calc((100vh - 160px)*16/9));min-width:760px;margin:22px auto}
+header,footer,section{display:flex;align-items:center;gap:8px}
+header{margin-bottom:12px}
+h1{font:600 15px "Segoe UI",sans-serif;letter-spacing:.09em;margin:0 auto 0 0}
+button,a{font:inherit;color:#bbc6d1;border:1px solid #333d48;border-radius:5px;background:none;padding:6px 12px;cursor:pointer;text-decoration:none}
+button:hover,a:hover{border-color:#aacad7}
+button[aria-pressed=true]{background:#c6edef;color:#122229;border-color:#c6edef}
+figure{margin:0;position:relative;aspect-ratio:16/9;background:#060708;--x:50%}
+figure img,input{position:absolute;inset:0;width:100%;height:100%;margin:0}
+#left{clip-path:inset(0 calc(100% - var(--x)) 0 0)}
+#line{position:absolute;height:100%;left:var(--x);box-shadow:0 0 4px black;border-left:1px solid white}
+#line:after{content:'‹ ›';font:bold 16px Arial;position:absolute;top:50%;padding:7px;white-space:pre;background:white;color:#101317;border-radius:50%;transform:translate(-50%,-50%)}
+input{cursor:ew-resize;opacity:0}
+section{margin-top:12px}
+#link{margin-left:auto}
+footer{margin-top:10px;justify-content:space-between;color:#94a4b8;font-size:13px}
+</style>
+<main>
+  <header><h1>RAINBOW FACTORY　/　CYCLES</h1>
+    <a href="ranges.html">渲染范围</a>
+    <button data-shot="forge">锻造 · 111.400 s</button>
+    <button data-shot="reactor">反应堆 · 132.345 s</button>
+  </header>
+  <figure>
+    <img id="right" alt="右图"><img id="left" alt="左图">
+    <div id="line"></div><input aria-label="拖动对比" type="range" min="0" max="100" step=".1" value="50">
+  </figure>
+  <section>
+    <button data-mode="fx">只看 Cycles 特效</button>
+    <button data-mode="compare">Cycles 原场景 / 加特效</button>
+    <button data-mode="engine">Match / Cycles 原场景</button>
+    <button data-mode="both">Match / Cycles 加特效</button>
+    <a id="link" target="_blank" rel="noopener">打开原图 ↗</a>
+  </section>
+  <footer><span id="caption"></span><span>1920 × 1080 · 96 采样　/　A、D 切换镜头</span></footer>
+</main>
+<script>
+const root='../../out/match/cycles-fx/';
+const $=s=>document.querySelector(s);
+let shot=location.hash==='#reactor'?'reactor':'forge',mode='fx';
+const modes={fx:['base','fx'],compare:['base','fx'],engine:['match','base'],both:['match','fx']};
+const labels={fx:'Cycles 加特效',base:'Cycles 原场景',match:'Match 原场景'};
+function split(){
+  const x=+$('input').value;
+  $('figure').style.setProperty('--x',x+'%');
+  $('#line').hidden=mode==='fx'||x===0||x===100;
+}
+function show(){
+  const [l,r]=modes[mode],full=mode==='fx';
+  const url=k=>root+(k==='match'?'5evmat/stills/'+shot+'/'+shot+'_'+(shot==='forge'?'111.4':'132.345')+'.png':shot+'_'+k+'.png');
+  $('#right').src=$('#link').href=url(r);
+  $('#left').src=url(l);
+  $('#left').hidden=$('input').hidden=full;
+  $('#caption').textContent=full?'Cycles · 三维发光轨迹与局部体积散射':('左侧 '+labels[l]+'　/　右侧 '+labels[r]+'　·　拖动画面对比');
+  for(const b of document.querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.shot===shot||b.dataset.mode===mode);
+  split();
+}
+function select(name){
+  shot=name;
+  history.replaceState(null,'','#'+shot);
+  show();
+}
+for(const b of document.querySelectorAll('header button'))b.onclick=()=>select(b.dataset.shot);
+for(const b of document.querySelectorAll('section button'))b.onclick=()=>{mode=b.dataset.mode;show()};
+$('input').oninput=split;
+addEventListener('keydown',e=>{
+  if(!e.altKey&&!e.metaKey&&!e.ctrlKey&&['KeyA','KeyD'].includes(e.code))select(shot==='forge'?'reactor':'forge');
+});
+show();
+</script>
+</html>

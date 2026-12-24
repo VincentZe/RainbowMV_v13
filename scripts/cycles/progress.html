@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Rainbow Factory · 出图进度</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./review.css">
+<style>
+  body {width:min(95vw,1500px);font-variant-numeric:tabular-nums}
+  article {display:grid;grid-template-columns:minmax(510px,1fr) minmax(515px,.94fr);gap:34px;align-items:start}
+  h2 {font-size:20px}
+  strong {font:600 26px Consolas,monospace;color:var(--mint)}
+  #total {margin-left:auto}
+  .row,.head {display:flex;align-items:center;gap:16px}
+  .head {height:49px;border-bottom:1px solid #41444e}
+  .row {padding:12px 2px;border-bottom:1px solid #2a2c33}
+  .row div {flex:1}
+  .row span {color:var(--muted);font:13px Consolas,monospace}
+  .row span.count {min-width:86px;text-align:right}
+  .row small {color:#a3aaba;font-size:12px;margin-left:7px}
+  .row a,.row em {min-width:81px;font-size:13px;font-style:normal;text-align:right}
+  .row a,#latest {color:var(--mint)}
+  .row a:hover,#latest:hover {text-decoration:underline}
+  .row em {color:#acb0be}
+  .row.live em,.row.work em {color:#ffd487}
+  .row.live {background:#fdda820a}
+  .gauge {display:block;height:4px;background:var(--line);border-radius:3px;margin-top:8px;overflow:hidden}
+  .gauge i {display:block;height:100%;background:#65c4ad}
+  .live i {background:#ffce76}
+  #headline {margin:10px 0 12px}
+  #now {font-size:16px}
+  figure{margin:0}
+  #image {width:100%;aspect-ratio:16/9;object-fit:contain;display:block;background:#181920;border-radius:8px}
+  figcaption,p {font-size:13px;line-height:1.7;color:var(--muted);margin:11px 0}
+  #latest,#log {font-size:13px}
+  #updated {color:var(--muted);font-size:13px}
+  #percent {font-size:18px}
+  code {font-size:12px;overflow-wrap:anywhere;color:#d9dae0}
+  #notes {padding:8px 0 0}
+  #pulses {color:var(--mint)}
+  #previews {margin:18px 0}
+  #links {display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px}
+  #links a {display:flex;flex-direction:column;border:1px solid var(--line);border-radius:6px;padding:10px 12px;font-size:14px}
+  #links a:hover {border-color:var(--mint)}
+  #links small {font:12px Consolas,monospace;color:var(--muted);margin-top:5px}
+  @media(max-width:1120px){article{grid-template-columns:1fr;gap:12px}figure {grid-row:1}#image{max-height:38vh;object-fit:contain}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Rainbow Factory</h1><span class="tag">CYCLES</span>
+  <nav><a id="switch" hidden></a><a href="./stills.html">静帧小样</a><a href="./index.html" class="file">进入审片页 ↗</a></nav>
+</header>
+<article>
+  <section>
+    <div class="head"><h2 id="heading">底图进度</h2><strong id="total">读取中</strong><strong id="percent"></strong></div>
+    <div id="table"></div>
+    <p id="notes">双层过渡占 23 帧。合成后 Cycles 共覆盖 141.80 秒。浮空城只做试帧。</p>
+  </section>
+  <figure>
+    <div class="head"><h2 id="now">最近出图</h2><div class="spacer"></div><span id="updated"></span></div>
+    <div id="headline" class="row"><span id="at"></span><div class="spacer"></div><a id="log" target="_blank" rel="noopener">渲染日志 ↗</a></div>
+    <a id="latest" target="_blank" rel="noopener"><img id="image" alt="最近写入的 Cycles 底图"><figcaption id="caption"></figcaption></a>
+    <p><span id="pulses"></span>　<span id="timing"></span></p>
+    <p>单帧 PNG　<code id="folder"></code><br>
+    带音乐的影片　<code>out/cycles/<span id="movieFolder"></span></code></p>
+    <p id="status">每 10 秒查看一次本地出图记录，点击画面可打开底图。底图还未叠加网页特效和歌词。</p>
+    <section id="previews" hidden>
+      <h2>本轮合成 · 带音乐</h2>
+      <p>按全片时间排列，含转场前后画面。点击片名播放。 <a id="gradeProof" href="./finish.html" hidden>调色前后对比 ↗</a></p>
+      <div id="links"></div>
+    </section>
+  </figure>
+</article>
+<script type="module" src="./progress.js"></script>
+</body>
+</html>

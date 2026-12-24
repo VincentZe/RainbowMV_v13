@@ -1,0 +1,49 @@
+// Travelling accelerator. A cassette is modelled as a shallow wedge
+// with concentric lips. Hide the wall below the rainbow.
+int id=int(v@local.z);
+int bays=12;
+int div=81;
+int j=int(f@segment);
+int slot=int(f@bay);
+int kind=int(f@kind);
+float x=v@local.x;
+float y=v@local.y;
+float flow=travel*.217;
+int loop=int(floor(flow));
+float shift=frac(flow);
+float d=(slot+.43-shift)*3.81;
+int index=slot+loop;
+float seam=kind==0?.027:.04;
+float a=tau*(j+lerp(seam,1.-seam,x))/div;
+a+=.19*index+turn*.43+.57*(1.-focus)*sin(.87*index);
+float r=6.73;
+float rad=r+lerp(f@start,f@end,y);
+float z=d+f@z;
+if(kind==1)z+=y*1.68;
+if(kind==2&&j%9==0)rad-=.22*y;
+if(kind==6){
+    rad=r-.015;
+    z=d+.46*y;
+}
+float strength=chf("../CTRL/shell")*(.81+.17*hit)*smooth(.125,4.4,d)*(1.-smooth(13.,45.,d));
+float pattern=cos(a*6.+.46*index);
+vector graphite=set(.065,.077,.135)*(.63+.21*pattern+.26*rand(j+index*19.));
+vector color=graphite;
+if(kind==1)color*=.24;
+if(kind==2)color=j%9==0?set(.53,.22,.063):graphite*.81;
+if(kind==3)color=graphite*.24;
+if(kind==4)color=spectrum(int(j*6./div))*(.25+.36*pow(abs(pattern),3.));
+if(kind==5)color=(j%9==0||j%9==1)?set(1.03,.53,.22)*.89:graphite*1.42;
+if(kind==6)color=graphite*.32;
+float v=abs(sin(a));
+vector center=(source-set(960,540,0));
+float shrink=1.-smooth(.22,1.,turn)*.55;
+vector axis=set(center.x/focal,-center.y/focal,-1.);
+vector ex=normalize(cross(axis,set(0.,1.,0.)));
+vector ey=normalize(cross(ex,axis));
+vector p=axis*z+rad*(ex*cos(a)+ey*sin(a))*shrink;
+p.y-=.7;
+@P=set(cos(roll)*p.x-sin(roll)*p.y,sin(roll)*p.x+cos(roll)*p.y,p.z)*(4.5+turn*5.8);
+if(p.z>-.26||sin(a)<-.44||d<.12)removepoint(0,@ptnum);
+@Cd=lerp(night,color,strength);
+v@N={0,0,1};

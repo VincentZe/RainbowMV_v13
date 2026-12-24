@@ -47,7 +47,8 @@ function whirlpool(world:T.Group){
     // The ink rises to the lip only after the last nose clears its track.
     const dip=u.dip.value=1-ramp(137.055,137.5,t);
     chips.position.y=funnel.position.y=-2.39*dip;
-    chips.visible=funnel.visible=t>134.43&&t<149.24&&bore<.998;
+    funnel.visible=false;
+    chips.visible=t>134.43&&t<149.24&&bore<.998;
     if(!chips.visible)return;
     for(let j=0;j<chips.count;j++){
       const v=mod(hash2(j,4)-t*(.16+.17*hash2(j,7))-.036*drive,1);
@@ -123,16 +124,22 @@ function lattice(world:T.Group){
     const levels=chord(t),phase=drive-strike('kick',155.02).travel,spiral=1-ramp(145.45,148.55,t);
     const release=ramp(148.39,149.04,t)*(1-ramp(151,153,t));
     const end=ramp(157.68,158.46,t);
+    const age=(t-139)*30;
     grid.forEach(({x,z,d,a,i},j)=>{
       const wave=d*.88-t*4.1-phase*.32;
       const rise=(1+lerp(sin(wave),sin(wave+a*3+.035*d*d),spiral))**2*.52;
       const shock=Math.exp(-(((t-143.105)*17.2-d)**2)*.43);
       const h=.55+(rise*(1+.55*levels[i]+.26*kick)+1.01*levels[i+6])*(1-release)*(1-end)+release*1.2+.84*shock;
-      const top=-5.76+h;
-      box.position.set(x*.466,top-2.66,z*.466);box.scale.set(.413,5.26,.413);box.updateMatrix();sides.setMatrixAt(j,box.matrix);
-      box.position.y=top;box.scale.set(.425,.062,.425);box.updateMatrix();caps.setMatrixAt(j,box.matrix);
-      box.position.y=top-.26;box.scale.set(.424,.037,.424);box.updateMatrix();lights.setMatrixAt(j,box.matrix);
+      // Same double spiral as the Cycles pickup in scripts/cycles/rod_entry.py.
+      const rho=d/13.45;
+      const u=age-(1-rho)*10.5-(1+sin(2*a+5.5*rho))*1.65*rho;
+      const top=-5.76+h-4.2*(1-ramp(0,10,u));
+      const width=Math.max(.0001,ramp(0,6,u));
+      box.position.set(x*.466,top-2.66,z*.466);box.scale.set(.413*width,5.26,.413*width);box.updateMatrix();sides.setMatrixAt(j,box.matrix);
+      box.position.y=top;box.scale.set(.425*width,.062,.425*width);box.updateMatrix();caps.setMatrixAt(j,box.matrix);
+      box.position.y=top-.26;box.scale.set(.424*width,.037,.424*width);box.updateMatrix();lights.setMatrixAt(j,box.matrix);
       ink.set(silk[i]).lerp(flash,Math.max(shock,hat>.4&&rise>1.97?.84:.14*kick));
+      ink.multiplyScalar(ramp(1,10,u));
       caps.setColorAt(j,ink);lights.setColorAt(j,ink.multiplyScalar(.65));
     });
     for(const m of [sides,caps,lights]){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;}

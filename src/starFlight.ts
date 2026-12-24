@@ -3,8 +3,8 @@ import { type Ctx } from './draw';
 import { beatPulse, feat, liveHit } from './data';
 import { rhythm } from './rhythm';
 import { cross, micro, paper, six, tau } from './spectrum';
-import { starfield } from './starfield';
-import { coilStrand, coilSpark } from './flightCoils';
+import { starfield } from './effects/starfield';
+import { coilStrand, coilSpark } from './scenes/flightCoils';
 import { H, W, clamp, hash2, lerp, smooth } from './util';
 
 export const impact = 15.291;

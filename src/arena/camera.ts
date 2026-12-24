@@ -75,7 +75,8 @@ export function place(cam:T.PerspectiveCamera,t:number,kick:number){
   // Keep the horizontal sightline from reversing as the camera reaches the pole.
   eye.x*=1-down;eye.z*=1-down;aim.x*=1-down;aim.z*=1-down;
   cam.position.copy(eye);cam.lookAt(aim);
-  cam.rotateZ(lerp(roll,.3*Math.cos(u*5+.37),ride));
+  const bank=back?ramp(168.74,169.275,t):ride;
+  cam.rotateZ(lerp(roll,.3*Math.cos(u*5+.37),bank));
   cam.quaternion.slerp(pole,down);
   const release=land(t-160.978,.17)+land(t-161.172,.135)+land(t-161.367,.146);
   cam.fov=lerp(lens,76+15*speed,ride)-kick*(1.06+.72*ride)+release*1.7*(1-ramp(161.46,161.86,t));

@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { node, machining, black, oxide, steel, copper } from '../machining';
+import { node, machining, black, oxide, steel, copper } from '../studio/machining';
 import { acropolis } from '../sugar/acropolis';
 import { ramp } from '../sugar/design';
 

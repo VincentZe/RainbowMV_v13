@@ -1,0 +1,8 @@
+int word=int(f@word);
+float age=point(1,sprintf("age%d",word),frame);
+float alpha=point(1,sprintf("opacity%d",word),frame);
+float exit=point(1,sprintf("exit%d",word),frame);
+vector q=@P*set(145.,145.,1.);
+v@coord=q;
+if(alpha<.012)removepoint(0,@ptnum);
+else @P=pose(q,word,f,age,exit,hit,depth);

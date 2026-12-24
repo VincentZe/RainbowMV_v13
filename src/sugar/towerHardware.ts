@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { castings, machining, node } from '../machining';
+import { castings, machining, node } from '../studio/machining';
 import { pressFinish } from '../pressLine';
 import { cos, PI, ramp, silk, sin, tau } from './design';
 import type { Rails } from './discharge';

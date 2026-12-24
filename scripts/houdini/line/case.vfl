@@ -1,0 +1,47 @@
+int word=int(f@word);
+int part=int(f@part);
+float age=point(1,sprintf("age%d",word),frame);
+float alpha=point(1,sprintf("opacity%d",word),frame);
+float exit=point(1,sprintf("exit%d",word),frame);
+float energy=chf("../CTRL/diodes");
+int count=chi("../CTRL/levels");
+float rank=f@tier;
+if(alpha<.012 || (part==8 && (rank>=count || energy<.001))){
+    removepoint(0,@ptnum);
+}else{
+    vector q=@P*set(145.,145.,1.);
+    float u=q.x/1512.;
+    float v=q.y/314.;
+    float bulb=1.;
+    if(part==8){
+        bulb=.79+.21*sin(f*.47+f@slot*.27-f@letter*.76-rank*.62);
+    }
+    vector p=pose(q,word,f,age,exit,hit,depth);
+    vector pigment=dye(u);
+    float burn=smooth(5281.6,5287.,f-u*1.55)*(1.-smooth(5312.,5322.,f));
+    float high=pow(.5+.5*sin(2.7*p.x+1.66*p.y+f*.32),8.);
+    float fall=pow(.728,rank);
+    float energy0=energy*(.26+.74*burn)*fall*bulb*(1.+.31*hit);
+    vector pearl=lerp(set(.96,.67,.42),set(1.03,.945,.777),v)+high*.038;
+    vector hue=lerp(set(.56,.84,1.03),pigment,.25+.46*burn);
+    vector c=pearl;
+    if(part==0 && word==3)c=lerp(set(.66,.89,1.08),white*.88+pigment*.95,burn);
+    if(part==1)c=lerp(set(.031,.008,.026),set(.63,.24,.052),v)*(.47+.64*high);
+    if(part==2){
+        vector paints[]=array(set(.94,.132,.023),set(.92,.021,.061),set(.52,.008,.15),
+                        set(.20,.016,.39),set(.053,.03,.45),set(.018,.017,.08));
+        c=paints[int(rank)];
+        if(word==3)c=lerp(c.bgr,pigment*(.52-.08*rank),.55+.39*burn);
+        c*=.68+.22*v+.18*high;
+    }
+    if(part==3 || part==4)c=night*.68;
+    if(word==3){
+        if(part==1)c=lerp(set(.105,.19,.28),pigment,.49)*(.62+high*.77);
+        if(part==5)c=night+hue*.24*energy0*float(rank<count);
+        if(part==6)c=night*.64+pigment*.024*fall;
+        if(part==7)c=night*.32;
+        if(part==8)c=lerp(hue,white,.68)*energy0*3.75;
+    }
+    @P=p;
+    @Cd=c*sqrt(alpha);
+}

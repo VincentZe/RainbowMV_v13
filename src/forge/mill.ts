@@ -199,13 +199,16 @@ function turret(world:T.Object3D,x:number,index:number){
 
 // A carriage carries both the tooling and its painted type. The long rods
 // disappear back into the sleeves as the slides separate.
-function jaw(parent:T.Object3D,s:number,w:number,y:number){
+function jaw(parent:T.Object3D,s:number,w:number,y:number,warning?:T.MeshStandardMaterial){
   const g=group(parent,0,y,.49),k=kit(g);
   k.box(0,0,0,w,1.96,.89,iron);
   k.box(0,0,.45,w-.16,1.66,.11,coal);
   k.box(-s*(w/2-.041),0,0,.111,2.06,1.08,ceramic);
   for(const b of [-1,1]){
-    k.box(0,b*.964,.434,w,.143,.14,warm);
+    if(warning){
+      const band=new T.Mesh(new T.BoxGeometry(w,.143,.14),warning);
+      band.name='Press | warning rail';band.position.set(0,b*.964,.434);g.add(band);
+    }else k.box(0,b*.964,.434,w,.143,.14,warm);
     k.box(0,b*.814,.5,w-.22,.026,.043,ice,true);
     for(let i=0;i<12;i++)k.box((i-5.5)*w/13,b*.975,.518,.085,.151,.03,coal,true,0,0,-.55);
   }
@@ -232,11 +235,14 @@ function cutter(world:T.Object3D){
 
 export function mill(world:T.Object3D){
   bay(world);
+  const warning=new T.MeshStandardMaterial({name:'Press | warning enamel',color:warm,metalness:.42,roughness:.32});
+  const paint=warning.color.clone();
   const wire=feed(world),nip=rollers(world),cut=cutter(world),tables=[bendX,glazeX,stampX].map((x,i)=>turret(world,x,i));
   const stages=[bendX,glazeX,stampX].map((x,i)=>{
     const root=group(world,x);
     const w=i===2?4.42:3.75;
-    const slides=[-1,1].map(s=>jaw(root,s,w,i===0?-.64*s-.58:i===1?-.38*s:0));
+    const slides=[-1,1].map(s=>jaw(root,s,w,i===0?-.64*s-.58:i===1?-.38*s:0,
+      i===2&&s>0?warning:undefined));
     const guides=slides.map((slide,j)=>crossSlide(root,slide,j?1:-1,w,slide.position.y));
     return {slides,w,guides};
   });
@@ -260,6 +266,8 @@ export function mill(world:T.Object3D){
   face.finish();plate(die,'013',2.35,1.38,white);
   k.finish();
   return {stages,hammer,update(t:number,drive:number,kick:number){
+    const dim=ramp(108.225,108.381,t)*(1-ramp(108.78,109.11,t));
+    warning.color.copy(paint).multiplyScalar(1-.39*dim);
     wire(t,drive,kick);nip(t,drive);cut(t);tables.forEach(run=>run(t));
     die.visible=t<109.42||t>110.31;
     die.scale.y=1-ramp(109.25,109.42,t)+ramp(110.31,110.435,t);
