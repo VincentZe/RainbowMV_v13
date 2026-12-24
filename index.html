@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Rainbow Factory · Rush</title>
+  <title>Rainbow Factory · V13 实时渲染版</title>
+  <meta name="description" content="在浏览器中实时绘制 Rainbow Factory。使用支持 WebGL 2 的浏览器，加载后点击播放。" />
   <link rel="icon" href="data:," />
   <style>
     html, body { margin: 0; height: 100%; background: #000; color: #ccc; font: 13px Consolas, monospace; overflow: hidden; }
@@ -16,6 +17,9 @@
     button { flex: none; white-space: nowrap; background: #222; color: #eee; border: 1px solid #444; padding: 6px 12px; cursor: pointer; }
     #time { width: 6ch; text-align: right; }
     #scene { width: 16ch; white-space: nowrap; }
+    #credits { color: #bbb; font-size: 12px; white-space: nowrap; }
+    #play:disabled { cursor: wait; color: #aaa; }
+    #loading { position: absolute; text-align: center; padding: 1em; line-height: 1.8; }
     @media (max-width: 540px) {
       #ui { padding: 0 10px; gap: 8px; }
       #scene { display: none; }
@@ -29,12 +33,16 @@
   </style>
 </head>
 <body>
-  <div id="stage"><canvas id="c" width="1920" height="1080"></canvas></div>
+  <div id="stage">
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <div id="loading" role="status">Rainbow Factory<br>正在加载模型与音频，首次加载约 42 MB</div>
+  </div>
   <div id="ui">
-    <button id="play">▶ 播放</button>
+    <button id="play" disabled>▶ 播放</button>
     <span id="time">0.00</span>
     <div id="bar"><div id="fill"></div></div>
     <span id="scene">-</span>
+    <a id="credits" href="https://github.com/VincentZe/RainbowMV_v13/blob/main/LICENSING.md" target="_blank" rel="noopener">署名</a>
   </div>
   <audio id="audio" src="/assets/audio/rainbow.mp3" preload="auto"></audio>
   <script type="module" src="/src/main.ts"></script>

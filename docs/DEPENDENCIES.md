@@ -17,7 +17,7 @@
 
 `npm ci` 后运行 `npm run check`，将生成的 `dist/` 目录内容作为站点根目录。浏览器从页面所在的目录加载资源，可部署到 GitHub Pages 的仓库子路径。访问者点击播放后，由浏览器使用 WebGL 2 与 Canvas 实时绘制。
 
-GitHub Pages 需要单独启用。使用 GitHub Actions 发布时，只上传 `dist/`。推送源码不会自动发布网站。站点若公开，浏览器获取的音频、歌词、模型和脚本也可以被下载，发布前请确认这些内容的公开使用权限。
+[线上播放器](https://vincentze.github.io/RainbowMV_v13/) 由 [GitHub Actions](../.github/workflows/build.yml) 部署。主分支通过检查后仅发布 `dist/`，拉取请求只运行构建检查。音频、歌词、模型和脚本均可由浏览器下载，具体使用范围见[授权与署名](../LICENSING.md)。
 
 ## 本机路径
 

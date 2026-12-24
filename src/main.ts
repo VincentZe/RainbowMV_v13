@@ -26,6 +26,7 @@ async function boot() {
   await Promise.all([loadData(),loadStudioType(),loadRimSmoke()]);
   await document.fonts.load('700 80px Bahnschrift');
   initPost();
+  document.getElementById('loading')?.setAttribute('hidden', '');
   const match = params.get('match') === '1' ? matchReader(RENDER) : undefined;
 
   if (RENDER) {
@@ -86,6 +87,7 @@ async function boot() {
     playBtn.textContent = paused ? '▶ 播放' : '❚❚ 暂停';
   };
   playBtn.onclick = toggle;
+  playBtn.removeAttribute('disabled');
   bar.onclick = (e) => { const r = bar.getBoundingClientRect(); seek(((e.clientX - r.left) / r.width) * END); };
   addEventListener('keydown', (e) => {
     if (e.code === 'Space') { e.preventDefault(); toggle(); }
@@ -166,4 +168,11 @@ async function boot() {
   if (t < assemblyStart) machinery().draw(16.5,0);
   if (t < 112.3465) warmPressLine();
 }
-boot();
+boot().catch(error => {
+  const status = document.getElementById('loading');
+  if (status) {
+    status.hidden = false;
+    status.textContent = '加载失败，请检查网络连接和浏览器的 WebGL 2 支持，然后刷新重试。';
+  }
+  throw error;
+});

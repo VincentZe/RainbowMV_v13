@@ -2,7 +2,9 @@
 
 ![Rainbow Factory · 一颗星星掠过彩色旋涡](docs/previews/cover.jpg)
 
-**3 分 53 秒 · 1920 × 1080 · 30 fps**　[镜头时间线](docs/ARCHITECTURE.md) · [制作依赖](docs/DEPENDENCIES.md) · [渲染流程](docs/RENDER_MAP.md) · [版本记录](CHANGELOG.md)
+**[▶ 在线播放实时渲染版](https://vincentze.github.io/RainbowMV_v13/)**　3 分 53 秒 · 1920 × 1080 · 30 fps
+
+[镜头时间线](docs/ARCHITECTURE.md) · [制作依赖](docs/DEPENDENCIES.md) · [渲染流程](docs/RENDER_MAP.md) · [版本记录](CHANGELOG.md)
 
 原曲　[Glaze — Rainbow Factory（SoundCloud）](https://soundcloud.com/glaze/rainbow-factory)
 
@@ -40,6 +42,10 @@ npm run dev
 - 下载仓库后可双击 [镜头表](docs/SHOTS.html)，查看 10 个镜头的缩略图并按帧号检索。工程和分段预览入口需要本机制作文件。
 - [项目目录](docs/PROJECT_INDEX.md)和[渲染地图](docs/RENDER_MAP.md)说明工程、底图、缓存及交付文件的位置。
 
-仓库包含网页运行所需的音频、歌词、模型与时间线数据。完整成片、可编辑三维工程、第三方工具和缓存单独保存。使用范围见[权利说明](LICENSE)。
+仓库包含网页运行所需的音频、歌词、模型与时间线数据。完整成片、可编辑三维工程、第三方工具和缓存单独保存。
+
+## 授权
+
+原创代码采用 [MIT](LICENSE)，原创模型与贴图采用 [CC BY-NC 4.0](LICENSES/CC-BY-NC-4.0.txt)，原创成片、封面与截图采用 [CC BY-NC-ND 4.0](LICENSES/CC-BY-NC-ND-4.0.txt)。音乐、歌词和第三方素材另遵其授权。详见[授权与署名](LICENSING.md)。
 
 ![Rainbow Factory · 制作完成，项目统计与制作记录](docs/previews/result.jpg)
